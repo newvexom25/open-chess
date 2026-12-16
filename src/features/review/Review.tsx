@@ -13,7 +13,7 @@ import { EvalBar, EvalStrip } from '../../board/EvalBar'
 import { uciArrow } from '../../board/shapes'
 import { EvalGraph } from './EvalGraph'
 import { analyzeGame, getGame } from './analyze'
-import { BAD_QUALITIES, KEY_QUALITIES, isBestLike, retryAccepted, type MoveReview } from './classify'
+import { BAD_QUALITIES, KEY_QUALITIES, retryAccepted, type MoveReview } from './classify'
 import { START_FEN, capturedPieces, moveNumbering } from '../../chess/util'
 import { playMoveSound, play } from '../../chess/sounds'
 import type { Score } from '../../engine/engine'
@@ -29,7 +29,7 @@ import { localDay } from '../../i18n/format'
 import { put } from '../../db/db'
 import { saveTextFile } from '../../ui/files'
 import { annotatedPgn } from './pgnExport'
-import { aboutReply, bestLineAt, explainPly, positionScore } from './explain'
+import { bestLineAt, buildCoachExplanation, explainPly, positionScore, type CoachArrow } from './explain'
 import { playLine } from './rules'
 import { evalBefore } from './retry'
 import { SNAP_BACK_DELAY } from '../puzzles/usePuzzle'
@@ -341,17 +341,60 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const lastMove = useMemo<[string, string] | null>(() => (lastFrom && lastTo ? [lastFrom, lastTo] : null), [lastFrom, lastTo])
   const score: Score | undefined = current ? current.scoreAfter : review ? positionScore(review, 0) : undefined
 
-  // the reply the explanation is about, drawn in red next to the green best move
-  const threat = why && aboutReply(why) ? replyLine?.[0] : undefined
-  const showArrow =
-    mode === 'moves' && !variation && !retry && current?.bestUci && !isBestLike(current.quality)
-  // the line's next move
+  const coachExplanation = useMemo(() => {
+    if (!review || variant || at === 0 || !current) return null
+    return buildCoachExplanation(current, parsed.fens[at - 1], positionScore(review, at - 1), replyLine)
+  }, [review, variant, at, current, parsed.fens, replyLine])
+
   const pickedUci = pickedLine?.pv[lineStep]
-  const bestArrow = showArrow ? current.bestUci : null
-  const shapes = useMemo<DrawShape[]>(
-    () => (pickedUci ? [uciArrow(pickedUci, 'paleBlue')] : bestArrow ? [uciArrow(bestArrow, 'green'), ...(threat ? [uciArrow(threat, 'red')] : [])] : []),
-    [pickedUci, bestArrow, threat],
-  )
+  const [animatedArrows, setAnimatedArrows] = useState<CoachArrow[]>([])
+  const coachKey =
+    mode === 'moves' && !variation && !retry && pickedUci === undefined && coachExplanation
+      ? `${at}:${current?.uci ?? ''}`
+      : null
+
+  useEffect(() => {
+    if (!coachKey || !coachExplanation) {
+      setAnimatedArrows([])
+      return
+    }
+    setAnimatedArrows([])
+    const timers = coachExplanation.steps.map((step) =>
+      setTimeout(() => {
+        setAnimatedArrows((prev) =>
+          prev.some((a) => a.orig === step.arrow.orig && a.dest === step.arrow.dest && a.brush === step.arrow.brush)
+            ? prev
+            : [...prev, step.arrow],
+        )
+      }, step.delayMs),
+    )
+    return () => {
+      for (const id of timers) clearTimeout(id)
+    }
+  }, [coachKey, coachExplanation])
+
+  const mapCoachBrush = (brush: CoachArrow['brush']): DrawShape['brush'] => {
+    switch (brush) {
+      case 'red':
+        return 'red'
+      case 'blue':
+        return 'paleBlue'
+      case 'yellow':
+        return 'yellow'
+      case 'green':
+      default:
+        return 'green'
+    }
+  }
+
+  const shapes = useMemo<DrawShape[]>(() => {
+    if (pickedUci) return [uciArrow(pickedUci, 'paleBlue')]
+    if (coachKey && animatedArrows.length > 0) {
+      return animatedArrows.map((a) => uciArrow(`${a.orig}${a.dest}`, mapCoachBrush(a.brush)))
+    }
+    return []
+  }, [pickedUci, coachKey, animatedArrows])
+
   const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.quality ? variation.lastMove[1] : null) : !lineView && current ? parsed.moves[at - 1].to : null
   const badgeQuality = variation ? variation.quality : current?.quality
   const badge = useMemo(() => (badgeSquare && badgeQuality ? { square: badgeSquare, quality: badgeQuality } : null), [badgeSquare, badgeQuality])
@@ -389,7 +432,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
         advantage={c === 'w' ? cap.diff : -cap.diff}
         hue={isBot ? bot.hue : SIDE_HUE[c]}
         // two players at one screen keep the avatars they had during the game
-        avatar={isBot ? <BotAvatar bot={bot} size={40} /> : game.source === 'local' ? <SideAvatar side={c} /> : undefined}
+        avatar={isBot ? <BotAvatar bot={bot} size={40} /> : game.source === 'local' ? <SideAvatar side={c} /> : u        avatar={isBot ? <BotAvatar bot={bot} size={40} /> : game.source === 'local' ? <SideAvatar side={c} /> : undefined}
       />
     )
   }
@@ -460,7 +503,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
     : current
       ? [
           `${moveNumberLabel(at, parsed.startFen, '...')} ${coachSentence(current, retry, spokenSan(current.san, t, spokenPiece), t)}`,
-          why && !retry ? describeWhy(why, t, i18n.language) : '',
+          coachExplanation && !retry ? coachExplanation.text : why && !retry ? describeWhy(why, t, i18n.language) : '',
         ]
           .filter(Boolean)
           .join(' ')
@@ -579,6 +622,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
               <Coach
                 move={current}
                 why={why}
+                coach={coachExplanation}
                 retry={retry}
                 variation={!!variation && !retry}
                 onBest={showBest}
@@ -741,4 +785,5 @@ function Analyzing({ progress, failed, onCancel }: { progress: Progress | null; 
       </button>
     </div>
   )
-}
+          }
+        
