@@ -1,17 +1,34 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Crown, ArrowCounterClockwise } from '@phosphor-icons/react'
+import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { QualityIcon } from '../../board/QualityIcon'
 import { formatScore } from '../../engine/engine'
 import { isBestLike, type MoveReview } from './classify'
-import type { Explanation } from './explain'
+import type { CoachExplanation, Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
+
+function speakCoachText(text: string, lang: string): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  try {
+    window.speechSynthesis.cancel()
+    const clean = text.replace(/\s+/g, ' ').trim()
+    if (!clean) return
+    const utterance = new SpeechSynthesisUtterance(clean)
+    utterance.lang = lang || 'en'
+    utterance.rate = 1.02
+    window.speechSynthesis.speak(utterance)
+  } catch {
+    // Ignore speech synthesis errors on restricted WebViews
+  }
+}
 
 /** The viewed move: its quality, why, and the best move or a retry. */
 export function Coach({
   move,
   why,
+  coach,
   retry,
   variation,
   onBest,
@@ -25,12 +42,43 @@ export function Coach({
   /** the variant's name, in the opening's place for a variant game */
   variant?: string
   why: Explanation | null
+  /** Rich per-move explanation with varied sentences and step-by-step arrows */
+  coach?: CoachExplanation | null
   retry: RetryPhase | null
   variation: boolean
   onBest: () => void
   onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const [speechEnabled, setSpeechEnabled] = useState(true)
+
+  const headline = move ? coachSentence(move, retry, move.san, t) : ''
+  const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
+  const spokenLine = move ? (retry ? headline : whyText ? `${headline}. ${whyText}` : headline) : ''
+
+  useEffect(() => {
+    if (!move || !speechEnabled) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel()
+        } catch {
+          // ignore
+        }
+      }
+      return
+    }
+    speakCoachText(spokenLine, i18n.language)
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel()
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [move?.ply, retry, spokenLine, speechEnabled, i18n.language])
+
   if (!move)
     return (
       <div className="border-b border-line p-4">
@@ -42,8 +90,7 @@ export function Coach({
         )}
       </div>
     )
-  const text = coachSentence(move, retry, move.san, t)
-  const whyText = why && !retry ? describeWhy(why, t, i18n.language) : null
+
   const offerBest = !!move.bestSan && !isBestLike(move.quality)
   return (
     // keyed by the move alone: the buttons below outlive the phases of a retry, focus included
@@ -52,13 +99,25 @@ export function Coach({
         <QualityIcon quality={retry === 'right' ? 'best' : retry === 'wrong' ? 'mistake' : move.quality} size={30} />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold leading-snug" style={{ color: retry ? undefined : qualityText(move.quality) }}>
-            {text}
+            {headline}
           </p>
           {whyText && <p className="mt-0.5 text-ui text-fg">{whyText}</p>}
           {/* naming the best move would give a retry away */}
           {offerBest && !retry && <p className="mt-0.5 text-ui text-fg-2">{t('review.bestWas', { san: move.bestSan })}</p>}
         </div>
-        <span className="tabular rounded bg-panel-2 px-2 py-1 font-mono text-sm font-bold">{formatScore(move.scoreAfter)}</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            className="btn px-2 py-1"
+            aria-pressed={speechEnabled}
+            aria-label={speechEnabled ? 'Mute coach voice' : 'Unmute coach voice'}
+            title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
+            onClick={() => setSpeechEnabled((v) => !v)}
+          >
+            {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
+          </button>
+          <span className="tabular rounded bg-panel-2 px-2 py-1 font-mono text-sm font-bold">{formatScore(move.scoreAfter)}</span>
+        </div>
       </div>
       {/* the two ways on stay through a retry, as Hint and Solution do in a puzzle */}
       {offerBest && (
