@@ -134,3 +134,315 @@ export function explanationTheme(e: Explanation): Theme {
       return 'endgame'
   }
 }
+export type CoachBrush = 'green' | 'blue' | 'yellow' | 'red'
+
+export interface CoachArrow {
+  orig: Square
+  dest: Square
+  brush: CoachBrush
+}
+
+export interface ArrowStep {
+  arrow: CoachArrow
+  /** Delay in ms before this arrow appears when stepping through a move */
+  delayMs: number
+}
+
+export interface CoachExplanation {
+  text: string
+  steps: ArrowStep[]
+}
+
+const PIECE_WORD: Record<PieceSymbol, string> = {
+  p: 'pawn',
+  n: 'knight',
+  b: 'bishop',
+  r: 'rook',
+  q: 'queen',
+  k: 'king',
+}
+
+function uciArrow(uci: string | null | undefined, brush: CoachBrush): CoachArrow | null {
+  if (!uci || uci.length < 4) return null
+  const orig = uci.slice(0, 2) as Square
+  const dest = uci.slice(2, 4) as Square
+  if (!/^[a-h][1-8]$/.test(orig) || !/^[a-h][1-8]$/.test(dest)) return null
+  if (orig === dest) return null
+  return { orig, dest, brush }
+}
+
+/** Deterministic variant selector so a move keeps the same phrasing on revisit while varying across moves. */
+function pickVariant<T>(variants: readonly T[], seed: number): T {
+  const idx = Math.abs(seed) % variants.length
+  return variants[idx]
+}
+
+function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: string[]): string {
+  const replySan = line?.[0] ? sanOf(
+    (() => {
+      const c = new Chess()
+      return c.fen()
+    })(),
+    line[0],
+  ) : null
+  void replySan
+
+  if (!exp) return ''
+  switch (exp.key) {
+    case 'allowsMate':
+      return `because this allows checkmate in ${exp.n}`
+    case 'backRank':
+      return `because this walks into a back-rank mate in ${exp.n}`
+    case 'missedMate':
+      return `because ${exp.best} had a forced mate in ${exp.n}`
+    case 'hangs':
+      return `because your ${PIECE_WORD[exp.piece]} on ${exp.square} is left undefended`
+    case 'allowsFork':
+      return `because ${exp.san} can fork your pieces`
+    case 'missedFork':
+      return `because ${exp.san} was a fork right there`
+    case 'allowsPin':
+      return `because ${exp.san} pins your ${PIECE_WORD[exp.pinned.piece]} against your ${PIECE_WORD[exp.behind.piece]}`
+    case 'missedPin':
+      return `because ${exp.san} pins the ${PIECE_WORD[exp.pinned.piece]} in front of the ${PIECE_WORD[exp.behind.piece]}`
+    case 'trapped':
+      return `because ${exp.san} traps your ${PIECE_WORD[exp.piece]}`
+    case 'losingTrade':
+      return `because trading down here drops you into a lost endgame`
+  }
+}
+
+/**
+ * Produces a varied, natural sentence and timed arrow steps for ANY move in Game Review.
+ */
+export function buildCoachExplanation(
+  move: MoveReview,
+  fenBefore: string,
+  before?: Score,
+  line?: string[],
+): CoachExplanation {
+  const seed = move.ply * 7 + move.uci.charCodeAt(0) + move.uci.charCodeAt(2)
+  const played = uciArrow(move.uci, BAD_QUALITIES.includes(move.quality) ? 'red' : move.quality === 'brilliant' ? 'blue' : 'green')
+  const replyArrow = uciArrow(line?.[0], 'yellow')
+  const followArrow = uciArrow(line?.[1], 'green')
+  const bestArrow = move.bestUci && move.bestUci !== move.uci ? uciArrow(move.bestUci, 'green') : null
+
+  const c = new Chess(fenBefore)
+  const playedMove = playUci(c, move.uci)
+  const pieceWord = playedMove ? PIECE_WORD[playedMove.piece] : 'piece'
+  const destSq = move.uci.slice(2, 4)
+
+  const steps: ArrowStep[] = []
+  if (played) steps.push({ arrow: played, delayMs: 0 })
+
+  // 1. Bad / missed moves (uses existing tactical detection + creative variations)
+  if (BAD_QUALITIES.includes(move.quality)) {
+    const tac = explainMove(move, fenBefore, before, line)
+    const reason = formatTacticalReason(tac, move, line)
+
+    if (replyArrow) steps.push({ arrow: replyArrow, delayMs: 650 })
+    if (bestArrow) steps.push({ arrow: bestArrow, delayMs: 1300 })
+
+    if (move.quality === 'blunder') {
+      const text = reason
+        ? pickVariant(
+            [
+              `You blundered with ${move.san} ${reason}.`,
+              `Big slip here—${move.san} hurts ${reason}.`,
+              `Rough moment: ${move.san} backfires ${reason}.`,
+            ],
+            seed,
+          )
+        : pickVariant(
+            [
+              `You blundered with ${move.san}, swinging the evaluation sharply against you.`,
+              `That ${pieceWord} move to ${destSq} is a blunder that gives up too much ground.`,
+              `A major slip with ${move.san}—let the reply arrow show the danger.`,
+            ],
+            seed,
+          )
+      return { text, steps }
+    }
+
+    if (move.quality === 'miss') {
+      const text = reason
+        ? pickVariant(
+            [
+              `You let a golden chance slip with ${move.san} ${reason}.`,
+              `Missed opportunity here—${move.san} passed up a better shot ${reason}.`,
+              `${move.san} misses the sharpest continuation ${reason}.`,
+            ],
+            seed,
+          )
+        : pickVariant(
+            [
+              `You missed a strong chance after ${move.san}${move.bestSan ? `—${move.bestSan} was stronger` : ''}.`,
+              `A better opportunity was there before playing ${move.san}.`,
+              `${move.san} lets your opponent off the hook.`,
+            ],
+            seed,
+          )
+      return { text, steps }
+    }
+
+    if (move.quality === 'mistake') {
+      const text = reason
+        ? pickVariant(
+            [
+              `That is a mistake with ${move.san} ${reason}.`,
+              `${move.san} is a mistake ${reason}.`,
+              `Careful: ${move.san} runs into trouble ${reason}.`,
+            ],
+            seed,
+          )
+        : pickVariant(
+            [
+              `A mistake with ${move.san}${move.bestSan ? `—${move.bestSan} keeps better control` : ''}.`,
+              `Moving the ${pieceWord} to ${destSq} is a mistake that hands over initiative.`,
+              `${move.san} weakens your position a bit too much.`,
+            ],
+            seed,
+          )
+      return { text, steps }
+    }
+
+    // inaccuracy
+    const text = reason
+      ? pickVariant(
+          [
+            `Slightly inaccurate with ${move.san} ${reason}.`,
+            `A small inaccuracy—${move.san} isn't quite as clean ${reason}.`,
+            `${move.san} is a minor slip ${reason}.`,
+          ],
+          seed,
+        )
+      : pickVariant(
+          [
+            `Slightly inaccurate with ${move.san}${move.bestSan ? `—${move.bestSan} is a touch cleaner` : ''}.`,
+            `A small inaccuracy on ${destSq}, though the game is still playable.`,
+            `Not quite ideal with ${move.san}—there's a slightly smoother option.`,
+          ],
+          seed,
+        )
+    return { text, steps }
+  }
+
+  // 2. Brilliant / Great / Best / Forced / Book / Excellent / Good
+  if (replyArrow) steps.push({ arrow: replyArrow, delayMs: 650 })
+  if (followArrow) steps.push({ arrow: followArrow, delayMs: 1300 })
+
+  if (move.quality === 'brilliant') {
+    const text = pickVariant(
+      [
+        `Brilliant! ${move.san} finds a hidden tactical spark—watch how the follow-up unfolds.`,
+        `Spark of genius with ${move.san}! It creates serious problems if met naturally.`,
+        `Brilliant shot—${move.san} flips the dynamics with sharp tactics.`,
+      ],
+      seed,
+    )
+    return { text, steps }
+  }
+
+  if (move.quality === 'great') {
+    const text = pickVariant(
+      [
+        `Great find! ${move.san} keeps the pressure on when other moves fall short.`,
+        `Sharp move with ${move.san}—it holds your edge cleanly.`,
+        `Great move! ${move.san} stays right on top of the position.`,
+      ],
+      seed,
+    )
+    return { text, steps }
+  }
+
+  if (move.quality === 'book') {
+    const text = pickVariant(
+      [
+        `Book move: ${move.san} follows well-known opening theory.`,
+        `Straight from opening theory with ${move.san}.`,
+        `Standard book play with ${move.san} to ${destSq}.`,
+      ],
+      seed,
+    )
+    return { text, steps }
+  }
+
+  if (move.quality === 'forced') {
+    return {
+      text: `Forced move: ${move.san} is the only legal move here.`,
+      steps,
+    }
+  }
+
+  // Simple, varied sentences for best / excellent / good (including fallback when no special rule applies)
+  if (playedMove?.captured) {
+    const capWord = PIECE_WORD[playedMove.captured]
+    return {
+      text: pickVariant(
+        [
+          `${move.san} takes the ${capWord} on ${destSq} cleanly.`,
+          `Captures the ${capWord} on ${destSq} with ${move.san}.`,
+          `Wins the ${capWord} on ${destSq}—simple and effective.`,
+        ],
+        seed,
+      ),
+      steps,
+    }
+  }
+
+  if (playedMove && c.inCheck()) {
+    return {
+      text: pickVariant(
+        [
+          `${move.san} checks the king and keeps the initiative.`,
+          `Delivers check with ${move.san} on ${destSq}.`,
+          `Presses the king with ${move.san}.`,
+        ],
+        seed,
+      ),
+      steps,
+    }
+  }
+
+  if (move.quality === 'best') {
+    return {
+      text: pickVariant(
+        [
+          `Top engine choice: ${move.san} improves your ${pieceWord} on ${destSq}.`,
+          `Best move—${move.san} activates the ${pieceWord} nicely.`,
+          `Right on the money with ${move.san} to ${destSq}.`,
+        ],
+        seed,
+      ),
+      steps,
+    }
+  }
+
+  if (move.quality === 'excellent') {
+    return {
+      text: pickVariant(
+        [
+          `Clean move with ${move.san}, keeping your pieces coordinated.`,
+          `Solid choice—${move.san} places the ${pieceWord} on ${destSq}.`,
+          `Smooth move with ${move.san}.`,
+        ],
+        seed,
+      ),
+      steps,
+    }
+  }
+
+  // Fallback for 'good' or any other classification
+  return {
+    text: pickVariant(
+      [
+        `A sensible move with ${move.san} to ${destSq}.`,
+        `Steady play—${move.san} keeps things moving forward.`,
+        `${move.san} is a reasonable move here.`,
+      ],
+      seed,
+    ),
+    steps,
+  }
+}
+  
