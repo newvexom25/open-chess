@@ -66,7 +66,7 @@ export function engineName(fen: string): string {
 const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`
 
 export class Engine {
-  private uci: UciWorker
+  private uci!: UciWorker
   private ready: Promise<void>
   private queue: Promise<unknown> = Promise.resolve()
   private gen = 0
