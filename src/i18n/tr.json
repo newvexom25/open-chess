@@ -306,7 +306,6 @@
       "normal": "Normal",
       "fast": "Hızlı",
       "sound": "Hamle sesleriyle",
-    "coachVoice": "Hamle açıklamalarını seslendir",
       "create": "Video oluştur",
       "recording": "Kaydediliyor: %{{percent}}. Bu ekranı açık tutun.",
       "saved": "Video kaydedildi",
@@ -743,7 +742,8 @@
     "source": "GitHub'da kaynak kodu",
     "showToken": "Jetonu göster",
     "hideToken": "Jetonu gizle",
-    "backupSub": "Profilinizde verilerinizi bir dosyaya aktarın veya bir yedeği geri yükleyin"
+    "backupSub": "Profilinizde verilerinizi bir dosyaya aktarın veya bir yedeği geri yükleyin",
+    "coachVoice": "Hamle açıklamalarını seslendir"
   },
   "training": {
     "title": "Zayıf noktalarınız",
