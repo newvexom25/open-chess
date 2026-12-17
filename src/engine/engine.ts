@@ -136,7 +136,7 @@ export class Engine {
     // Stockfish never reports more lines than there are legal moves
     const multipv = Math.max(1, Math.min(opts.multipv ?? 1, legalMoveCount(fen)))
     // a game keeps the engine it started with: Stockfish would refuse the first position of its history
-    if (!stockfishTakes(opts.history?.startFen ?? fen)) {
+    if (!this.custom && !stockfishTakes(opts.history?.startFen ?? fen)) {
       if (gen !== this.gen) return NOT_RUN
       return (this.crowded ??= new CrowdedEngine()).search(fen, opts, multipv)
     }
