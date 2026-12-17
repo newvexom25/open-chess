@@ -742,7 +742,8 @@
     "source": "Code source sur GitHub",
     "showToken": "Afficher le jeton",
     "hideToken": "Masquer le jeton",
-    "backupSub": "Exporte tes données dans un fichier ou restaure une sauvegarde, sur ton profil"
+    "backupSub": "Exporte tes données dans un fichier ou restaure une sauvegarde, sur ton profil",
+    "coachVoice": "Lire les explications des coups"
   },
   "training": {
     "title": "Vos points faibles",

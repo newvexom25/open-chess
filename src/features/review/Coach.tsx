@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
@@ -8,6 +8,7 @@ import { isBestLike, type MoveReview } from './classify'
 import type { CoachExplanation, Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
+import { useSettings } from '../../settings'
 
 function speakCoachText(text: string, lang: string): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
@@ -18,7 +19,13 @@ function speakCoachText(text: string, lang: string): void {
     const utterance = new SpeechSynthesisUtterance(clean)
     utterance.lang = lang || 'en'
     utterance.rate = 1.02
+    const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
+    utterance.onstart = () => reportProgress(0)
+    utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
+    utterance.onend = () => reportProgress(1)
     window.speechSynthesis.speak(utterance)
+    // Let the parent board effect attach its listener before the first progress signal.
+    window.setTimeout(() => reportProgress(0), 0)
   } catch {
     // Ignore speech synthesis errors on restricted WebViews
   }
@@ -50,7 +57,8 @@ export function Coach({
   onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const [speechEnabled, setSpeechEnabled] = useState(true)
+  const speechEnabled = useSettings((s) => s.coachVoice)
+  const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
@@ -112,7 +120,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label={speechEnabled ? 'Mute coach voice' : 'Unmute coach voice'}
             title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
-            onClick={() => setSpeechEnabled((v) => !v)}
+            onClick={() => setSettings({ coachVoice: !speechEnabled })}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>

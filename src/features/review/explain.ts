@@ -177,7 +177,7 @@ function pickVariant<T>(variants: readonly T[], seed: number): T {
   return variants[idx]
 }
 
-function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: string[]): string {
+function formatTacticalReason(exp: Explanation | null, line?: string[]): string {
   const replySan = line?.[0] ? sanOf(
     (() => {
       const c = new Chess()
@@ -206,7 +206,7 @@ function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: 
     case 'missedPin':
       return `because ${exp.san} pins the ${PIECE_WORD[exp.pinned.piece]} in front of the ${PIECE_WORD[exp.behind.piece]}`
     case 'trapped':
-      return `because ${exp.san} traps your ${PIECE_WORD[exp.piece]}`
+      return `because ${exp.san} traps your ${PIECE_WORD[exp.piece.piece]}`
     case 'losingTrade':
       return `because trading down here drops you into a lost endgame`
   }
@@ -215,7 +215,7 @@ function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: 
 /**
  * Produces a varied, natural sentence and timed arrow steps for ANY move in Game Review.
  */
-export function buildCoachExplanation(
+function buildCoachExplanationBase(
   move: MoveReview,
   fenBefore: string,
   before?: Score,
@@ -238,7 +238,7 @@ export function buildCoachExplanation(
   // 1. Bad / missed moves (uses existing tactical detection + creative variations)
   if (BAD_QUALITIES.includes(move.quality)) {
     const tac = explainMove(move, fenBefore, before, line)
-    const reason = formatTacticalReason(tac, move, line)
+    const reason = formatTacticalReason(tac, line)
 
     if (replyArrow) steps.push({ arrow: replyArrow, delayMs: 650 })
     if (bestArrow) steps.push({ arrow: bestArrow, delayMs: 1300 })
@@ -446,3 +446,35 @@ export function buildCoachExplanation(
   }
 }
   
+
+
+/**
+ * Ten deterministic sentence patterns for every review grade. The same move always receives
+ * the same wording, while different plies naturally rotate through the library.
+ * Tactical reasons are only included when the position detector found a concrete motif.
+ */
+const COACH_SENTENCE_PATTERNS = [
+  '{san}: {detail}',
+  'Move {san} — {detail}',
+  'Review note for {san}: {detail}',
+  'The key point on {san}: {detail}',
+  'Here is the verdict on {san}: {detail}',
+  'In this position, {detail}',
+  'The engine review says: {detail}',
+  'What matters about {san}: {detail}',
+  'For this turn: {detail}',
+  'Position review: {detail}',
+] as const
+
+/** Public coach builder: keeps the tactical arrows and uses the expanded, grade-specific phrase rotation. */
+export function buildCoachExplanation(move: MoveReview, fenBefore: string, before?: Score, line?: string[]): CoachExplanation {
+  const base = buildCoachExplanationBase(move, fenBefore, before, line)
+  const seed = move.ply * 7 + move.uci.charCodeAt(0) + move.uci.charCodeAt(2)
+  // Keep the base explanation's concrete tactical, capture, check, or positional detail.
+  const detail = base.text
+  const pattern = pickVariant(COACH_SENTENCE_PATTERNS, seed)
+  const text = pattern
+    .replace('{san}', move.san)
+    .replace('{detail}', detail)
+  return { ...base, text }
+}

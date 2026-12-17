@@ -123,6 +123,7 @@ export default function SettingsPage() {
               </div>
             </div>
           )}
+          <Toggle checked={s.coachVoice} onChange={(v) => s.set({ coachVoice: v })} label={t('settings.coachVoice')} />
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
           <Toggle checked={s.coords} onChange={(v) => s.set({ coords: v })} label={t('settings.coords')} />
           <Toggle checked={s.showDests} onChange={(v) => s.set({ showDests: v })} label={t('settings.showDests')} />
