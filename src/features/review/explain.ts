@@ -215,7 +215,7 @@ function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: 
 /**
  * Produces a varied, natural sentence and timed arrow steps for ANY move in Game Review.
  */
-export function buildCoachExplanation(
+function buildCoachExplanationBase(
   move: MoveReview,
   fenBefore: string,
   before?: Score,
@@ -446,3 +446,56 @@ export function buildCoachExplanation(
   }
 }
   
+
+
+/**
+ * Ten deterministic sentence patterns for every review grade. The same move always receives
+ * the same wording, while different plies naturally rotate through the library.
+ * Tactical reasons are only included when the position detector found a concrete motif.
+ */
+const GRADE_LABEL: Record<MoveReview['quality'], string> = {
+  brilliant: 'brilliant', great: 'great', best: 'best', excellent: 'excellent',
+  good: 'good', book: 'book', inaccuracy: 'inaccurate', mistake: 'a mistake',
+  miss: 'a missed opportunity', blunder: 'a blunder', forced: 'forced',
+}
+
+const COACH_SENTENCE_PATTERNS = [
+  '{san} is rated {grade} here. {detail}',
+  'The review gives {san} a {grade} grade. {detail}',
+  'On this turn, {san} is {grade}. {detail}',
+  '{san} earns the {grade} label in this position. {detail}',
+  'Looking at the engine assessment, {san} is {grade}. {detail}',
+  'This position calls for a {grade} verdict on {san}. {detail}',
+  'The move {san} receives a {grade} evaluation. {detail}',
+  'For this position, {san} counts as {grade}. {detail}',
+  'Move {san} falls into the {grade} category. {detail}',
+  'The engine review classifies {san} as {grade}. {detail}',
+] as const
+
+function gradeDetail(move: MoveReview, reason: string, pieceWord: string, destSq: string): string {
+  if (reason) return reason.charAt(0).toUpperCase() + reason.slice(1) + '.'
+  if (move.quality === 'forced') return 'There was no other legal move.'
+  if (move.quality === 'book') return 'It follows the recognised opening line.'
+  if (move.bestSan && move.bestUci !== move.uci) return `The engine preferred ${move.bestSan} instead.`
+  return `The ${pieceWord} moves to ${destSq}.`
+}
+
+/** Public coach builder: keeps the tactical arrows and uses the expanded, grade-specific phrase rotation. */
+export function buildCoachExplanation(move: MoveReview, fenBefore: string, before?: Score, line?: string[]): CoachExplanation {
+  const base = buildCoachExplanationBase(move, fenBefore, before, line)
+  const seed = move.ply * 7 + move.uci.charCodeAt(0) + move.uci.charCodeAt(2)
+  const board = new Chess(fenBefore)
+  const played = playUci(board, move.uci)
+  const pieceWord = played ? PIECE_WORD[played.piece] : 'piece'
+  const destSq = move.uci.slice(2, 4)
+  const tactical = BAD_QUALITIES.includes(move.quality)
+    ? formatTacticalReason(explainMove(move, fenBefore, before, line), move, line)
+    : ''
+  const detail = gradeDetail(move, tactical, pieceWord, destSq)
+  const pattern = pickVariant(COACH_SENTENCE_PATTERNS, seed)
+  const text = pattern
+    .replace('{san}', move.san)
+    .replace('{grade}', GRADE_LABEL[move.quality])
+    .replace('{detail}', detail)
+  return { ...base, text }
+}
