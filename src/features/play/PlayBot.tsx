@@ -452,7 +452,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       },
       { replace: true },
     )
-    void sharedEngine().newGame()
+    void engineForBot.newGame()
     play('start')
   }
 
