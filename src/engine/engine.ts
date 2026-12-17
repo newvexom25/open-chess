@@ -66,7 +66,7 @@ export function engineName(fen: string): string {
 const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`
 
 export class Engine {
-  private uci = new UciWorker(ENGINE_URL, 'Stockfish')
+  private uci: UciWorker
   private ready: Promise<void>
   private queue: Promise<unknown> = Promise.resolve()
   private gen = 0
@@ -74,7 +74,8 @@ export class Engine {
   /** made on the first position Stockfish does not take */
   private crowded: CrowdedEngine | null = null
 
-  constructor() {
+  constructor(workerUrl = ENGINE_URL, name = 'Stockfish', private readonly custom = false) {
+    this.uci = new UciWorker(workerUrl, name)
     this.ready = (async () => {
       this.send('uci')
       await this.uci.waitFor((l) => l === 'uciok')
@@ -143,7 +144,7 @@ export class Engine {
       this.send(`setoption name MultiPV value ${multipv}`)
       this.current.multipv = multipv
     }
-    if (opts.elo !== this.current.elo) {
+    if (!this.custom && opts.elo !== this.current.elo) {
       if (opts.elo) {
         this.send('setoption name UCI_LimitStrength value true')
         this.send(`setoption name UCI_Elo value ${Math.max(1320, Math.min(3190, opts.elo))}`)
@@ -153,7 +154,7 @@ export class Engine {
       this.current.elo = opts.elo
     }
     const skill = opts.skill ?? 20
-    if (skill !== this.current.skill) {
+    if (!this.custom && skill !== this.current.skill) {
       this.send(`setoption name Skill Level value ${skill}`)
       this.current.skill = skill
     }
