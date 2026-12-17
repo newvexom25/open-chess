@@ -533,6 +533,10 @@ export async function botMove(
 ): Promise<string | null> {
   const chess = new Chess(fen)
   if (!chess.moves().length) return null
+  if (bot.customEngineSource) {
+    const result = await engine.search(fen, { movetime: budgetMs(1200, clock), history: engineHistory(history) })
+    return result.bestmove
+  }
   const book = bookMove(bot, chess, history?.moves.map((m) => m.san) ?? [])
   if (book) return book
   return playAtElo(engine, fen, bot.group === 'engine' ? FULL_STRENGTH.elo : bot.elo, history, clock, bot.playStyle)
