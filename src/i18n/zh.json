@@ -306,7 +306,6 @@
       "normal": "正常",
       "fast": "快",
       "sound": "带落子音效",
-    "coachVoice": "朗读每步棋的讲解",
       "create": "生成视频",
       "recording": "正在录制：{{percent}}%。请保持此页面打开。",
       "saved": "视频已保存",
@@ -743,7 +742,8 @@
     "source": "GitHub 上的源代码",
     "showToken": "显示令牌",
     "hideToken": "隐藏令牌",
-    "backupSub": "在个人资料页将数据导出为文件，或恢复备份"
+    "backupSub": "在个人资料页将数据导出为文件，或恢复备份",
+    "coachVoice": "朗读每步棋的讲解"
   },
   "training": {
     "title": "你的薄弱环节",
