@@ -470,10 +470,6 @@ const COACH_SENTENCE_PATTERNS = [
 export function buildCoachExplanation(move: MoveReview, fenBefore: string, before?: Score, line?: string[]): CoachExplanation {
   const base = buildCoachExplanationBase(move, fenBefore, before, line)
   const seed = move.ply * 7 + move.uci.charCodeAt(0) + move.uci.charCodeAt(2)
-  const board = new Chess(fenBefore)
-  const played = playUci(board, move.uci)
-  const pieceWord = played ? PIECE_WORD[played.piece] : 'piece'
-  const destSq = move.uci.slice(2, 4)
   // Keep the base explanation's concrete tactical, capture, check, or positional detail.
   const detail = base.text
   const pattern = pickVariant(COACH_SENTENCE_PATTERNS, seed)
