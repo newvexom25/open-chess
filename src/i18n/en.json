@@ -717,6 +717,7 @@
       "purple": "Purple"
     },
     "sound": "Sound",
+    "coachVoice": "Speak move explanations",
     "coords": "Coordinates",
     "showDests": "Show legal moves",
     "autoQueen": "Always promote to queen",
