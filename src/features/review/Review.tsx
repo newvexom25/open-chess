@@ -146,6 +146,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const { t, i18n } = useTranslation()
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
+  const coachVoice = useSettings((s) => s.coachVoice)
   const { parsed, rules } = source
   const variant = source.variant?.variant
   const total = parsed.moves.length
@@ -358,6 +359,17 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
       return
     }
     setAnimatedArrows([])
+    // When speech is available, reveal each arrow as the spoken explanation advances.
+    // Browsers without speech synthesis retain the timed visual-only sequence.
+    if (coachVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const onProgress = (event: Event) => {
+        const progress = (event as CustomEvent<{ progress?: number }>).detail?.progress ?? 0
+        const visible = coachExplanation.steps.filter((_, i) => i === 0 || progress >= i / coachExplanation.steps.length)
+        setAnimatedArrows(visible.map((step) => step.arrow))
+      }
+      window.addEventListener('openchess:coach-progress', onProgress)
+      return () => window.removeEventListener('openchess:coach-progress', onProgress)
+    }
     const timers = coachExplanation.steps.map((step) =>
       setTimeout(() => {
         setAnimatedArrows((prev) =>
@@ -370,7 +382,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     return () => {
       for (const id of timers) clearTimeout(id)
     }
-  }, [coachKey, coachExplanation])
+  }, [coachKey, coachExplanation, coachVoice])
 
   const mapCoachBrush = (brush: CoachArrow['brush']): DrawShape['brush'] => {
     switch (brush) {
