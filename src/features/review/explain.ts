@@ -177,7 +177,7 @@ function pickVariant<T>(variants: readonly T[], seed: number): T {
   return variants[idx]
 }
 
-function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: string[]): string {
+function formatTacticalReason(exp: Explanation | null, line?: string[]): string {
   const replySan = line?.[0] ? sanOf(
     (() => {
       const c = new Chess()
@@ -206,7 +206,7 @@ function formatTacticalReason(exp: Explanation | null, move: MoveReview, line?: 
     case 'missedPin':
       return `because ${exp.san} pins the ${PIECE_WORD[exp.pinned.piece]} in front of the ${PIECE_WORD[exp.behind.piece]}`
     case 'trapped':
-      return `because ${exp.san} traps your ${PIECE_WORD[exp.piece]}`
+      return `because ${exp.san} traps your ${PIECE_WORD[exp.piece.piece]}`
     case 'losingTrade':
       return `because trading down here drops you into a lost endgame`
   }
@@ -238,7 +238,7 @@ function buildCoachExplanationBase(
   // 1. Bad / missed moves (uses existing tactical detection + creative variations)
   if (BAD_QUALITIES.includes(move.quality)) {
     const tac = explainMove(move, fenBefore, before, line)
-    const reason = formatTacticalReason(tac, move, line)
+    const reason = formatTacticalReason(tac, line)
 
     if (replyArrow) steps.push({ arrow: replyArrow, delayMs: 650 })
     if (bestArrow) steps.push({ arrow: bestArrow, delayMs: 1300 })
