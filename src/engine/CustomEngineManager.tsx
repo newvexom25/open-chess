@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import { importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine } from './customEngines'
+import { Panel } from '../ui/kit'
+
+/** Local-only manager for single-file browser UCI workers. Imported scripts execute in a Worker. */
+export function CustomEngineManager() {
+  const engines = useLiveQuery(() => db.customEngines.orderBy('createdAt').toArray(), [])
+  const [url, setUrl] = useState('')
+  const [name, setName] = useState('')
+  const [renames, setRenames] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await action()
+      setMessage('Saved.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not install this engine.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Panel className="grid gap-3 p-4">
+      <div>
+        <h2 className="font-bold">Custom UCI engines</h2>
+        <p className="mt-1 text-sm text-fg-3">
+          Install a browser-compatible, single-file JavaScript UCI Worker. Native engine binaries and multi-file JS/WASM bundles are not supported by this importer.
+        </p>
+        <p className="mt-1 text-xs text-fg-3">
+          Only install engine scripts from sources you trust. Imported code runs locally in a Web Worker.
+        </p>
+      </div>
+      <label className="grid gap-1 text-sm font-semibold">
+        Engine name
+        <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" />
+      </label>
+      <label className="grid gap-1 text-sm font-semibold">
+        Direct HTTPS download URL
+        <input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" />
+      </label>
+      <button className="btn btn-primary" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => {
+        await importCustomEngineUrl(url, name)
+        setUrl('')
+        setName('')
+      })}>
+        Download and install
+      </button>
+      <label className="grid gap-1 text-sm font-semibold">
+        Or import a .js file
+        <input
+          type="file"
+          accept=".js,text/javascript,application/javascript"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            if (file) void run(async () => {
+              await importCustomEngineFile(file, name || file.name.replace(/\.js$/i, ''))
+              setName('')
+              e.currentTarget.value = ''
+            })
+          }}
+          className="field text-sm"
+        />
+      </label>
+      {message && <p role="status" className="text-sm text-fg-2">{message}</p>}
+      <div className="grid gap-2">
+        <h3 className="text-sm font-bold text-fg-3">Installed engines ({engines?.length ?? 0})</h3>
+        {engines?.length ? engines.map((engine) => (
+          <div key={engine.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-panel-2 p-2">
+            <input
+              aria-label="Engine name"
+              className="field min-w-0 flex-1"
+              value={renames[engine.id] ?? engine.name}
+              onChange={(e) => setRenames((old) => ({ ...old, [engine.id]: e.target.value }))}
+            />
+            <button className="btn" disabled={busy || !(renames[engine.id] ?? engine.name).trim()} onClick={() => void run(async () => {
+              await renameCustomEngine(engine.id, renames[engine.id] ?? engine.name)
+              setRenames((old) => { const next = { ...old }; delete next[engine.id]; return next })
+            })}>Rename</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => {
+              if (window.confirm(`Remove ${engine.name}?`)) void run(() => removeCustomEngine(engine.id))
+            }}>Remove</button>
+          </div>
+        )) : <p className="text-sm text-fg-3">No custom engines installed yet.</p>}
+      </div>
+    </Panel>
+  )
+}
