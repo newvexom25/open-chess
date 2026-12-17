@@ -384,7 +384,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     }
   }, [coachKey, coachExplanation, coachVoice])
 
-  const mapCoachBrush = (brush: CoachArrow['brush']): DrawShape['brush'] => {
+  const mapCoachBrush = (brush: CoachArrow['brush']): string => {
     switch (brush) {
       case 'red':
         return 'red'
