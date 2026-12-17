@@ -24,6 +24,8 @@ function speakCoachText(text: string, lang: string): void {
     utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
     utterance.onend = () => reportProgress(1)
     window.speechSynthesis.speak(utterance)
+    // Let the parent board effect attach its listener before the first progress signal.
+    window.setTimeout(() => reportProgress(0), 0)
   } catch {
     // Ignore speech synthesis errors on restricted WebViews
   }
