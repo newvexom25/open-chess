@@ -306,7 +306,6 @@
       "normal": "Normalnie",
       "fast": "Szybko",
       "sound": "Z dźwiękami ruchów",
-    "coachVoice": "Czytaj objaśnienia ruchów",
       "create": "Utwórz wideo",
       "recording": "Nagrywanie: {{percent}}%. Nie zamykaj tego ekranu.",
       "saved": "Zapisano wideo",
@@ -743,7 +742,8 @@
     "source": "Kod źródłowy na GitHubie",
     "showToken": "Pokaż token",
     "hideToken": "Ukryj token",
-    "backupSub": "Wyeksportuj dane do pliku lub przywróć kopię zapasową w swoim profilu"
+    "backupSub": "Wyeksportuj dane do pliku lub przywróć kopię zapasową w swoim profilu",
+    "coachVoice": "Czytaj objaśnienia ruchów"
   },
   "training": {
     "title": "Twoje słabe strony",
