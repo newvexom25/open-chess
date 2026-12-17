@@ -78,10 +78,12 @@ export class Engine {
     this.uci = new UciWorker(workerUrl, name)
     this.ready = (async () => {
       this.send('uci')
-      await this.uci.waitFor((l) => l === 'uciok')
+      await this.uci.waitFor((l) => l === 'uciok', 10_000, `${name} did not respond to the UCI handshake`)
       // phones with little memory get a smaller hash (several engines can be alive at once)
-      const lowMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
-      this.send(`setoption name Hash value ${lowMemory ? 16 : 32}`)
+      if (!this.custom) {
+        const lowMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+        this.send(`setoption name Hash value ${lowMemory ? 16 : 32}`)
+      }
       await this.isReady()
     })()
     // callers see the failure through search(); this only keeps it from being reported as unhandled
