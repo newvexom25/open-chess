@@ -306,7 +306,6 @@
       "normal": "Normal",
       "fast": "Rápido",
       "sound": "Con sonido de las jugadas",
-    "coachVoice": "Leer explicaciones de jugadas",
       "create": "Crear vídeo",
       "recording": "Grabando: {{percent}} %. Deja esta pantalla abierta.",
       "saved": "Vídeo guardado",
@@ -743,7 +742,8 @@
     "source": "Código fuente en GitHub",
     "showToken": "Mostrar token",
     "hideToken": "Ocultar token",
-    "backupSub": "Exporta tus datos a un archivo o restaura una copia, en tu perfil"
+    "backupSub": "Exporta tus datos a un archivo o restaura una copia, en tu perfil",
+    "coachVoice": "Leer explicaciones de jugadas"
   },
   "training": {
     "title": "Tu talón de Aquiles",
