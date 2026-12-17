@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db'
 import { useTranslation } from 'react-i18next'
 import { Shuffle } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
@@ -7,6 +9,7 @@ import { useSettings } from '../../settings'
 import { botName, type Bot } from './bots'
 import { BotAvatar } from './BotAvatar'
 import { STANDARD_BOTS, STANDARD_GROUPS } from './standardBots'
+import { botFromRef } from './botRef'
 
 /** The look of a bot button: ringed when it is the picked one, tinted on hover otherwise. */
 export const pickedClass = (picked: boolean) => (picked ? 'bg-raise-2 ring-2 ring-accent' : 'hover:bg-raise')
@@ -15,6 +18,9 @@ export const pickedClass = (picked: boolean) => (picked ? 'bg-raise-2 ring-2 rin
 export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot: Bot) => void }) {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
+  const customRows = useLiveQuery(() => db.customEngines.toArray(), [])
+  const customBots = useMemo(() => (customRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((bot): bot is Bot => !!bot), [customRows])
+  const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
   return (
     // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
@@ -22,7 +28,7 @@ export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot:
         <div key={g} className="min-w-0">
           <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">{t(`bots.group.${g}`)}</h2>
           <div className="grid grid-cols-3 gap-1">
-            {STANDARD_BOTS.filter((b) => b.group === g).map((b) => (
+            {allBots.filter((b) => b.group === g).map((b) => (
               <button
                 key={b.id}
                 onClick={() => onSelect(b)}
