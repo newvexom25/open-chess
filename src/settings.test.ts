@@ -75,6 +75,7 @@ describe('settings kept in the browser', () => {
     const fresh = (await import('./settings')).useSettings.getState()
     expect(fresh.board).toBe('blue')
     expect(fresh.sound).toBe(false)
+    expect(fresh.coachVoice).toBe(true)
     expect(fresh.assist.eval).toBe(true)
     expect(fresh.assist.feedback).toBe(true)
   })
