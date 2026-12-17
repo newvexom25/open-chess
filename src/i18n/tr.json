@@ -306,6 +306,7 @@
       "normal": "Normal",
       "fast": "Hızlı",
       "sound": "Hamle sesleriyle",
+    "coachVoice": "Hamle açıklamalarını seslendir",
       "create": "Video oluştur",
       "recording": "Kaydediliyor: %{{percent}}. Bu ekranı açık tutun.",
       "saved": "Video kaydedildi",
