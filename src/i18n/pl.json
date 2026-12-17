@@ -306,6 +306,7 @@
       "normal": "Normalnie",
       "fast": "Szybko",
       "sound": "Z dźwiękami ruchów",
+    "coachVoice": "Czytaj objaśnienia ruchów",
       "create": "Utwórz wideo",
       "recording": "Nagrywanie: {{percent}}%. Nie zamykaj tego ekranu.",
       "saved": "Zapisano wideo",
