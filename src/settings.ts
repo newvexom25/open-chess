@@ -45,6 +45,8 @@ export interface Settings {
   board: BoardTheme
   pieces: PieceSet
   sound: boolean
+  /** Speak move-review explanations automatically. */
+  coachVoice: boolean
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -78,6 +80,7 @@ export const useSettings = create<Settings>()(
       board: 'green',
       pieces: 'staunty',
       sound: true,
+      coachVoice: true,
       soundSet: 'wood',
       coords: true,
       showDests: true,
