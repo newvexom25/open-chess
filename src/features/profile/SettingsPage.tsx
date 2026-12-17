@@ -5,6 +5,7 @@ import { LinkRow, PageHeader, Panel, Segmented, Toggle } from '../../ui/kit'
 import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
+import { CustomEngineManager } from '../../engine/CustomEngineManager'
 
 const KNIGHTS = import.meta.glob('../../assets/pieces/*/wN.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const KINGS = import.meta.glob('../../assets/pieces/*/bK.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
@@ -131,6 +132,8 @@ export default function SettingsPage() {
           <Toggle checked={s.highContrast} onChange={(v) => s.set({ highContrast: v })} label={t('settings.highContrast')} hint={t('settings.highContrastHint')} />
           <Toggle checked={s.autoQueen} onChange={(v) => s.set({ autoQueen: v })} label={t('settings.autoQueen')} />
         </Panel>
+
+        <CustomEngineManager />
 
         <Panel className="grid gap-4 p-4">
           <div>
