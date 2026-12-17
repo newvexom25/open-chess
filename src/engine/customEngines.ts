@@ -1,0 +1,84 @@
+import { db, type CustomEngineRow } from '../db/db'
+
+const MAX_ENGINE_BYTES = 12 * 1024 * 1024
+const ENGINE_ID_PREFIX = 'custom-'
+
+export type CustomEngineInput = { name: string; source: string }
+
+function cleanName(name: string): string {
+  const value = name.trim().slice(0, 48)
+  if (!value) throw new Error('Give this engine a name.')
+  return value
+}
+
+function validateSource(source: string): string {
+  const value = source.replace(/^\uFEFF/, '')
+  if (!value.trim()) throw new Error('The engine file is empty.')
+  if (new TextEncoder().encode(value).byteLength > MAX_ENGINE_BYTES) {
+    throw new Error('This engine is larger than the 12 MB single-file limit.')
+  }
+  // This manager accepts browser Worker scripts, not native .exe/.apk files or UCI command-line binaries.
+  if (!/\buci\b/i.test(value)) throw new Error('This file does not look like a UCI engine worker.')
+  return value
+}
+
+export async function addCustomEngine(input: CustomEngineInput): Promise<CustomEngineRow> {
+  const row: CustomEngineRow = {
+    id: crypto.randomUUID(),
+    name: cleanName(input.name),
+    source: validateSource(input.source),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  }
+  await db.customEngines.add(row)
+  return row
+}
+
+export async function importCustomEngineFile(file: File, name = file.name.replace(/\.js$/i, '')) {
+  if (!/\.js$/i.test(file.name)) throw new Error('Choose a single-file JavaScript UCI worker (.js).')
+  if (file.size > MAX_ENGINE_BYTES) throw new Error('This engine is larger than the 12 MB single-file limit.')
+  return addCustomEngine({ name, source: await file.text() })
+}
+
+export async function importCustomEngineUrl(url: string, name: string) {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error('Enter a valid direct-download URL.')
+  }
+  if (parsed.protocol !== 'https:') throw new Error('Engine downloads must use HTTPS.')
+  let response: Response
+  try {
+    response = await fetch(parsed.href)
+  } catch {
+    throw new Error('Download failed. The host must allow browser CORS requests.')
+  }
+  if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}).`)
+  const length = Number(response.headers.get('content-length') || 0)
+  if (length > MAX_ENGINE_BYTES) throw new Error('This engine is larger than the 12 MB single-file limit.')
+  const source = await response.text()
+  return addCustomEngine({ name, source })
+}
+
+export async function renameCustomEngine(id: string, name: string) {
+  await db.customEngines.update(id, { name: cleanName(name), updatedAt: Date.now() })
+}
+
+export async function removeCustomEngine(id: string) {
+  await db.customEngines.delete(id)
+}
+
+export function customEngineBotId(id: string) {
+  return ENGINE_ID_PREFIX + id
+}
+
+export function customEngineIdFromBotId(id: string) {
+  return id.startsWith(ENGINE_ID_PREFIX) ? id.slice(ENGINE_ID_PREFIX.length) : null
+}
+
+/** Each game gets its own Worker URL; revoke it when the Engine is destroyed. */
+export function customEngineWorker(source: string): { url: string; revoke: () => void } {
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  return { url, revoke: () => URL.revokeObjectURL(url) }
+}
