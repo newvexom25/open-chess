@@ -41,6 +41,9 @@ export interface Bot {
   league?: { seed: number; elo: number }
   /** how long it pauses over a move, against the usual (1) */
   tempo?: number
+  /** source for a locally installed single-file UCI worker */
+  customEngineSource?: string
+  customEngineId?: string
 }
 
 /** The bot's name in the given language. */
@@ -286,12 +289,13 @@ export function botById(id: string): Bot | undefined {
 }
 
 /** What a bot id names: a built-in bot, a clone (its row is in the database) or a league rival. */
-export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival }
+export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival } | { kind: 'customEngine'; engineId: string }
 
 const CLONE_PREFIX = 'clone-'
 
 /** Reads a bot id; null when it names no bot. */
 export function resolveBot(id: string): BotRef | null {
+  if (id.startsWith('custom-')) return { kind: 'customEngine', engineId: id.slice('custom-'.length) }
   if (id.startsWith(CLONE_PREFIX)) return { kind: 'clone', cloneId: id.slice(CLONE_PREFIX.length) }
   const rival = parseRivalId(id)
   if (rival) return { kind: 'rival', rival }
