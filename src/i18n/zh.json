@@ -306,6 +306,7 @@
       "normal": "正常",
       "fast": "快",
       "sound": "带落子音效",
+    "coachVoice": "朗读每步棋的讲解",
       "create": "生成视频",
       "recording": "正在录制：{{percent}}%。请保持此页面打开。",
       "saved": "视频已保存",
