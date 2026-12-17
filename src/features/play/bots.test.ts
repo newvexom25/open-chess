@@ -27,6 +27,16 @@ const line = (uci: string, score: PvLine['score'], multipv = 1): PvLine => ({ mu
 describe('botMove', () => {
   const magnus = botById('stockfish') ?? botById('ivan')!
 
+  it('sends a custom engine a normal UCI search without Stockfish-specific strength options', async () => {
+    const { engine, calls } = fakeEngine('e2e4')
+    const custom = { id: 'custom-test', name: 'Test engine', elo: 3200, group: 'engine' as const, hue: 140, style: 'machine' as const, bio: { es: '', en: '' }, customEngineSource: 'uci worker source' }
+    const uci = await botMove(custom, engine, START_FEN)
+    expect(uci).toBe('e2e4')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ movetime: 1200 })
+    expect(calls[0].elo).toBeUndefined()
+  })
+
   it('uses the book only on the first move', async () => {
     const { engine, calls } = fakeEngine('g1f3')
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
@@ -160,6 +170,7 @@ describe('resolveBot', () => {
   it('tells built-in bots, clones and league rivals apart', () => {
     expect(resolveBot('ivan')).toEqual({ kind: 'builtin', bot: botById('ivan') })
     expect(resolveBot('clone-abc')).toEqual({ kind: 'clone', cloneId: 'abc' })
+    expect(resolveBot('custom-engine1')).toEqual({ kind: 'customEngine', engineId: 'engine1' })
     expect(resolveBot('league-42-1200')).toEqual({ kind: 'rival', rival: { seed: 42, elo: 1200 } })
     expect(resolveBot('nobody')).toBeNull()
   })
