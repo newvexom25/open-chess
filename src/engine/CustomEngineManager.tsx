@@ -59,11 +59,12 @@ export function CustomEngineManager() {
           accept=".js,text/javascript,application/javascript"
           disabled={busy}
           onChange={(e) => {
-            const file = e.currentTarget.files?.[0]
+            const input = e.currentTarget
+            const file = input.files?.[0]
             if (file) void run(async () => {
               await importCustomEngineFile(file, name || file.name.replace(/\.js$/i, ''))
               setName('')
-              e.currentTarget.value = ''
+              input.value = ''
             })
           }}
           className="field text-sm"
