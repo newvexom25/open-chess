@@ -11,6 +11,8 @@ import { botFromRef } from './botRef'
 export function useBotById(id: string | undefined): Bot | undefined {
   const ref = useMemo(() => (id ? resolveBot(id) : null), [id])
   const cloneId = ref?.kind === 'clone' ? ref.cloneId : null
+  const engineId = ref?.kind === 'customEngine' ? ref.engineId : null
   const clone = useLiveQuery(async () => (cloneId ? await db.clones.get(cloneId) : undefined), [cloneId])
-  return useMemo(() => botFromRef(ref, clone), [ref, clone])
+  const customEngine = useLiveQuery(async () => (engineId ? await db.customEngines.get(engineId) : undefined), [engineId])
+  return useMemo(() => botFromRef(ref, clone, '', customEngine), [ref, clone, customEngine])
 }

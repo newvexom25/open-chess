@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { CloneRow } from '../../db/db'
+import type { CloneRow, CustomEngineRow } from '../../db/db'
 import { resolveBot } from './bots'
 import { botFromRef, cloneRowFor } from './botRef'
+
+const customEngine: CustomEngineRow = { id: 'engine1', name: 'Test Engine', source: "self.postMessage('uciok')", createdAt: 1, updatedAt: 1 }
 
 const clone: CloneRow = {
   id: 'abc',
@@ -27,6 +29,15 @@ describe('botFromRef', () => {
     expect(bot?.id).toBe('league-7-1450')
     expect(bot?.elo).toBe(1450)
     expect(bot?.bio).toEqual({ es: 'A steady player', en: 'A steady player' })
+  })
+
+  it('builds a playable custom engine bot from its local record', () => {
+    const ref = resolveBot('custom-engine1')
+    expect(ref).toEqual({ kind: 'customEngine', engineId: 'engine1' })
+    expect(botFromRef(ref, undefined, '', customEngine)).toMatchObject({
+      id: 'custom-engine1', name: 'Test Engine', group: 'engine', customEngineId: 'engine1', customEngineSource: customEngine.source,
+    })
+    expect(botFromRef(ref)).toBeUndefined()
   })
 
   it('builds a clone from its row', () => {

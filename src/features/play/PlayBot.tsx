@@ -17,7 +17,8 @@ import { useGame } from '../../chess/useGame'
 import { useClock } from '../../chess/useClock'
 import { START_FEN, capturedPieces, gameResultText, moveNumbering, parseUci, timeoutResult, uciLineToSan } from '../../chess/util'
 import { play } from '../../chess/sounds'
-import { sharedEngine, type SearchResult } from '../../engine/engine'
+import { Engine, sharedEngine, type SearchResult } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
 import { botAcceptsDraw, botById, botMove, botName, resolveBot, type Bot } from './bots'
 import { cloneMove } from '../clone/clone'
 import { botFromRef, cloneRowFor, type CloneAnswer } from './botRef'
@@ -57,6 +58,8 @@ export default function PlayBot() {
   const { botId = 'ivan' } = useParams()
   const ref = useMemo(() => resolveBot(botId), [botId])
   const cloneId = ref?.kind === 'clone' ? ref.cloneId : null
+  const customEngineId = ref?.kind === 'customEngine' ? ref.engineId : null
+  const customEngine = useLiveQuery(async () => (customEngineId ? await db.customEngines.get(customEngineId) : undefined), [customEngineId])
   // the answer names its clone: one left over from the previous URL is not about this one
   const live = useLiveQuery(async (): Promise<CloneAnswer | undefined> => (cloneId ? { id: cloneId, row: (await db.clones.get(cloneId)) ?? null } : undefined), [cloneId])
   // a clone deleted (or rebuilt) mid-game keeps playing as it was loaded
@@ -66,8 +69,10 @@ export default function PlayBot() {
   const rival = ref?.kind === 'rival' ? ref.rival : null
   const bio = clone ? t('clone.bio', { name: clone.name, count: clone.games }) : rival ? t(`league.bio.${rivalProfile(rival.seed).style}`) : ''
   // one Bot per clone row, so the game's effects do not restart on every render
-  const bot = useMemo(() => botFromRef(ref, clone, bio) ?? botById('ivan')!, [clone, bio, ref])
+  const bot = useMemo(() => botFromRef(ref, clone, bio, customEngine) ?? botById('ivan')!, [clone, bio, ref, customEngine])
   if (cloneId && clone === undefined) return <BoardScreenSkeleton />
+  if (customEngineId && customEngine === undefined) return <BoardScreenSkeleton />
+  if (customEngineId && !customEngine) return <div className="p-6">This custom engine was removed. <Link to="/settings" className="text-accent underline">Manage engines in Settings</Link>.</div>
   if (cloneId && !clone)
     return (
       <div className="flex flex-col items-start gap-3 p-6">
@@ -91,6 +96,13 @@ function PlayBotGame({ bot }: { bot: Bot }) {
   const { rated, assist } = league
   const lang = useSettings((s) => s.lang)
   const name = botName(bot, lang)
+  const customWorker = useMemo(() => bot.customEngineSource ? customEngineWorker(bot.customEngineSource) : null, [bot.customEngineSource])
+  const botEngine = useMemo(() => customWorker ? new Engine(customWorker.url, bot.name, true) : null, [customWorker, bot.name])
+  const engineForBot = botEngine ?? sharedEngine()
+  useEffect(() => () => {
+    botEngine?.destroy()
+    customWorker?.revoke()
+  }, [botEngine, customWorker])
   // a challenge may fix the start position and the user's side
   const rules = bot.challenge ? CHALLENGES[bot.challenge] : undefined
   const tc = timeControl(league.clock ?? challengeClock(bot.challenge, tcParam))
@@ -184,12 +196,12 @@ function PlayBotGame({ bot }: { bot: Bot }) {
 
   // engine lifecycle
   useEffect(() => {
-    void sharedEngine().newGame()
+    void engineForBot.newGame()
     play('start')
     const greet = setTimeout(() => say('greet'), 500)
     return () => {
       clearTimeout(greet)
-      sharedEngine().stop()
+      engineForBot.stop()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -272,7 +284,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       if (!m) return
       clock.press(turn)
       // the bot's own move never needs the engine: this counts it at once
-      void challenge.catchUp(sharedEngine(), { startFen: game.startFen, moves: [...game.moves, m] }, userColor, announce)
+      void challenge.catchUp(engineForBot, { startFen: game.startFen, moves: [...game.moves, m] }, userColor, announce)
     },
   })
   const { thinking } = botTurn
@@ -440,7 +452,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       },
       { replace: true },
     )
-    void sharedEngine().newGame()
+    void engineForBot.newGame()
     play('start')
   }
 
