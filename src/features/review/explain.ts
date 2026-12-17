@@ -455,8 +455,8 @@ function buildCoachExplanationBase(
  */
 const GRADE_LABEL: Record<MoveReview['quality'], string> = {
   brilliant: 'brilliant', great: 'great', best: 'best', excellent: 'excellent',
-  good: 'good', book: 'book', inaccuracy: 'inaccurate', mistake: 'a mistake',
-  miss: 'a missed opportunity', blunder: 'a blunder', forced: 'forced',
+  good: 'good', book: 'book', inaccuracy: 'inaccurate', mistake: 'mistake',
+  miss: 'miss', blunder: 'blunder', forced: 'forced',
 }
 
 const COACH_SENTENCE_PATTERNS = [
