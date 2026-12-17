@@ -93,6 +93,15 @@ export interface ErrorCounts {
  * A bot that plays like someone: their opening moves and how often they err. Local only (not
  * synced): it is rebuilt from public games whenever wanted.
  */
+/** A locally installed single-file browser UCI engine. Source is never synced. */
+export interface CustomEngineRow {
+  id: string
+  name: string
+  source: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface CloneRow {
   id: string
   name: string
@@ -120,6 +129,7 @@ export class OpenChessDB extends Dexie {
   lessonProgress!: EntityTable<LessonProgressRow, 'id'>
   kv!: EntityTable<KvRow, 'id'>
   clones!: EntityTable<CloneRow, 'id'>
+  customEngines!: EntityTable<CustomEngineRow, 'id'>
 
   constructor() {
     super('open-chess')
@@ -133,6 +143,8 @@ export class OpenChessDB extends Dexie {
     this.version(2).stores({ clones: 'id, createdAt' })
     // the record against one bot reads only that bot's games, not every game with its PGN and review
     this.version(3).stores({ games: 'id, updatedAt, date, source, externalId, [source+botId]' })
+    // Custom UCI engines are local-only: their executable source must never enter account sync.
+    this.version(4).stores({ customEngines: 'id, createdAt, updatedAt' })
   }
 }
 
