@@ -306,7 +306,6 @@
       "normal": "Normale",
       "fast": "Veloce",
       "sound": "Con il suono delle mosse",
-    "coachVoice": "Leggi le spiegazioni delle mosse",
       "create": "Crea video",
       "recording": "Registrazione: {{percent}}%. Tieni aperta questa schermata.",
       "saved": "Video salvato",
@@ -743,7 +742,8 @@
     "source": "Codice sorgente su GitHub",
     "showToken": "Mostra token",
     "hideToken": "Nascondi token",
-    "backupSub": "Esporta i tuoi dati in un file o ripristina un backup, nel tuo profilo"
+    "backupSub": "Esporta i tuoi dati in un file o ripristina un backup, nel tuo profilo",
+    "coachVoice": "Leggi le spiegazioni delle mosse"
   },
   "training": {
     "title": "I tuoi punti deboli",
