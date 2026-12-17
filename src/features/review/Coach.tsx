@@ -19,6 +19,10 @@ function speakCoachText(text: string, lang: string): void {
     const utterance = new SpeechSynthesisUtterance(clean)
     utterance.lang = lang || 'en'
     utterance.rate = 1.02
+    const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
+    utterance.onstart = () => reportProgress(0)
+    utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
+    utterance.onend = () => reportProgress(1)
     window.speechSynthesis.speak(utterance)
   } catch {
     // Ignore speech synthesis errors on restricted WebViews
