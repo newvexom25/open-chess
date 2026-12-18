@@ -509,16 +509,16 @@ function PlayBotGame({ bot }: { bot: Bot }) {
                 bot={bot}
                 mood={mood}
                 aside={
-                  !rated && (
-                    <>
+                  <>
+                    {!rated && (
                       <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setAssistOpen(true)} aria-label={t('play.assist')} title={t('play.assist')}>
                         <SlidersHorizontal size={20} weight="bold" />
                       </button>
-                      <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setGameSettingsOpen(true)} aria-label="Game settings" title="Game settings">
-                        <Gear size={20} weight="bold" />
-                      </button>
-                    </>
-                  )
+                    )}
+                    <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setGameSettingsOpen(true)} aria-label="Game settings" title="Game settings">
+                      <Gear size={20} weight="bold" />
+                    </button>
+                  </>
                 }
               >
                 <BotTitle name={name} elo={challenge.elo} dynamic={!!rules?.dynamic} />
