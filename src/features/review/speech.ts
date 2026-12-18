@@ -2,10 +2,9 @@
 const PIECE_NAMES: Record<string, string> = {
   K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight',
 }
-const PROMOTION_NAMES: Record<string, string> = PIECE_NAMES
 
 function squareName(square: string): string {
-  return square.length === 2 ? `file ${square[0].toUpperCase()}, rank ${square[1]}` : square
+  return square.length === 2 ? `square ${square[0].toUpperCase()} ${square[1]}` : square
 }
 
 export function speakableSan(san: string): string {
@@ -23,7 +22,7 @@ export function speakableSan(san: string): string {
     : ''
   const action = capture ? 'captures on' : 'moves to'
   let spoken = `The ${piece}${origin} ${action} ${squareName(destination)}`
-  if (promotion) spoken += `, promoting to a ${PROMOTION_NAMES[promotion]}`
+  if (promotion) spoken += `, promoting to a ${PIECE_NAMES[promotion]}`
   if (check === '#') spoken += ' and checkmates'
   else if (check === '+') spoken += ' and gives check'
   return spoken
@@ -31,6 +30,6 @@ export function speakableSan(san: string): string {
 
 /** Replace SAN tokens in a coach sentence, leaving ordinary prose untouched. */
 export function speakableChessText(text: string): string {
-  const sanPattern = /\b(?:O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)\b/g
-  return text.replace(sanPattern, (san) => speakableSan(san))
+  const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
+  return text.replace(sanPattern, (_match, prefix: string, san: string) => prefix + speakableSan(san))
 }
