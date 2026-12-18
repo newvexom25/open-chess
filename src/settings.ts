@@ -47,8 +47,6 @@ export interface Settings {
   sound: boolean
   /** Speak move-review explanations automatically. */
   coachVoice: boolean
-  /** Speaker ID from the installed Kitten Nano Sherpa voice set. */
-  coachVoiceId: string
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -80,7 +78,6 @@ const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   board: BOARD_THEMES,
   pieces: PIECE_SETS,
   soundSet: SOUND_SETS,
-  coachVoiceId: ['expr-voice-2-m', 'expr-voice-2-f', 'expr-voice-3-m', 'expr-voice-3-f'],
 }
 
 export const useSettings = create<Settings>()(
@@ -92,7 +89,6 @@ export const useSettings = create<Settings>()(
       pieces: 'staunty',
       sound: true,
       coachVoice: true,
-      coachVoiceId: 'expr-voice-2-m',
       soundSet: 'wood',
       coords: true,
       showDests: true,
