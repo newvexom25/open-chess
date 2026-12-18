@@ -58,6 +58,12 @@ export interface Settings {
   reviewDepth: number
   /** Local custom engine selected for standard-chess full game reviews; null uses built-in Stockfish. */
   reviewEngineId: string | null
+  /** Show detailed move-rating explanations in game reviews. */
+  moveRatingExplanation: boolean
+  /** Allow a single premove while the opponent is thinking. */
+  premoveEnabled: boolean
+  /** Allow a queue of multiple premoves. */
+  multiplePremoves: boolean
   assist: AssistSettings
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
@@ -92,6 +98,9 @@ export const useSettings = create<Settings>()(
       haptics: true,
       reviewDepth: 14,
       reviewEngineId: null,
+      moveRatingExplanation: true,
+      premoveEnabled: true,
+      multiplePremoves: true,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
       lichessToken: '',
       set: (patch) => set(patch),
