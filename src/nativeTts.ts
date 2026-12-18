@@ -10,6 +10,7 @@ interface NativeTtsPlugin {
 }
 
 const NativeTts = registerPlugin<NativeTtsPlugin>('NativeTts')
+let activeListener: PluginListenerHandle | undefined
 
 function reportProgress(progress: number) {
   if (typeof window !== 'undefined') {
@@ -46,6 +47,10 @@ function speakInBrowser(text: string, lang: string): () => void {
 
 /** Stop speech on the active platform. */
 export function stopCoachSpeech(): void {
+  if (activeListener) {
+    void activeListener.remove()
+    activeListener = undefined
+  }
   if (Capacitor.getPlatform() === 'android') void NativeTts.stop().catch(() => undefined)
   else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try { window.speechSynthesis.cancel() } catch { /* unavailable WebView */ }
@@ -55,16 +60,17 @@ export function stopCoachSpeech(): void {
 /** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
 export function speakCoachText(rawText: string, lang: string): () => void {
   const text = rawText.replace(/\\s+/g, ' ').trim()
+  stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
 
   let active = true
-  let listener: PluginListenerHandle | undefined
   void NativeTts.addListener('progress', ({ progress }) => reportProgress(progress))
     .then((handle) => {
-      listener = handle
+      activeListener = handle
       if (!active) {
         void handle.remove()
+        if (activeListener === handle) activeListener = undefined
         return
       }
       void NativeTts.speak({ text, lang: lang || 'en' }).catch(() => {
@@ -77,7 +83,10 @@ export function speakCoachText(rawText: string, lang: string): () => void {
 
   return () => {
     active = false
-    if (listener) void listener.remove()
+    if (activeListener) {
+      void activeListener.remove()
+      activeListener = undefined
+    }
     void NativeTts.stop().catch(() => undefined)
   }
 }
