@@ -114,7 +114,7 @@ export function Coach({
   return (
     // keyed by the move alone: the buttons below outlive the phases of a retry, focus included
     <div key={move.ply} className="enter border-b border-line p-4">
-      <div key={retry ?? 'move'} className={`flex items-start gap-3 ${retry ? 'enter' : ''}`}>
+      <div className={`flex items-start gap-3 ${retry ? 'enter' : ''}`}>
         <QualityIcon quality={retry === 'right' ? 'best' : retry === 'wrong' ? 'mistake' : move.quality} size={30} />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold leading-snug" style={{ color: retry ? undefined : qualityText(move.quality) }}>
