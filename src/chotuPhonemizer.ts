@@ -1,11 +1,14 @@
+import createEphone from 'ephone'
+// The runtime exports this English pack; its declaration file omits named packs.
+// @ts-expect-error This is a documented runtime export from ephone 1.0.2.
+import { en_all } from 'ephone'
+
 type Ephone = {
   setVoice(name: string): unknown
   textToIpa(text: string): string
 }
-type EphonePackage = {
-  default(options?: unknown): Promise<Ephone>
-  en_all: unknown
-}
+type EphoneFactory = (packs?: unknown[]) => Promise<Ephone>
+const createEnglishEphone = createEphone as unknown as EphoneFactory
 
 export const CHOTU_VOICE_IDS = [
   'af_heart', 'af_bella', 'af_nicole', 'am_adam',
@@ -16,10 +19,7 @@ let ephonePromise: Promise<Ephone> | undefined
 
 async function getEphone(): Promise<Ephone> {
   if (!ephonePromise) {
-    ephonePromise = import('ephone').then((loaded) => {
-      const module = loaded as unknown as EphonePackage
-      return module.default(module.en_all)
-    }).catch((error) => {
+    ephonePromise = createEnglishEphone([en_all]).catch((error) => {
       ephonePromise = undefined
       throw error
     })
