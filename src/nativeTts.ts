@@ -74,11 +74,11 @@ export function speakCoachText(rawText: string, lang: string): () => void {
         return
       }
       void NativeTts.speak({ text, lang: lang || 'en' }).catch(() => {
-        if (active) speakInBrowser(text, lang, voiceName)
+        if (active) speakInBrowser(text, lang)
       })
     })
     .catch(() => {
-      if (active) speakInBrowser(text, lang, voiceName)
+      if (active) speakInBrowser(text, lang)
     })
 
   return () => {
