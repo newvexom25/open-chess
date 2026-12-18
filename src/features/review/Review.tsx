@@ -281,12 +281,18 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     focusPageHeading()
   }
 
-  // why the viewed move was bad; the line after it starts with the opponent's reply
-  const { why, replyLine } = useMemo(() => {
-    // the reasons are read off the position with the rules of chess: a variant's moves get their grade alone
-    if (!review || variant || at === 0 || !moveRatingExplanation) return { why: null, replyLine: undefined }
-    return { why: explainPly(review, parsed.fens, at), replyLine: bestLineAt(review, at) }
-  }, [review, parsed, at, variant, moveRatingExplanation])
+  // Prepare every eligible move's explanation before the review is shown. Book moves are deliberately skipped.
+  const preparedCoach = useMemo(() => {
+    if (!review || variant || !moveRatingExplanation) return []
+    return review.moves.map((move, index) => {
+      const ply = index + 1
+      if (move.quality === 'book') return null
+      const why = explainPly(review, parsed.fens, ply)
+      const coach = buildCoachExplanation(move, parsed.fens[ply - 1], positionScore(review, ply - 1), bestLineAt(review, ply))
+      return { why, coach }
+    })
+  }, [review, parsed.fens, variant, moveRatingExplanation])
+  const why = at > 0 ? preparedCoach[at - 1]?.why ?? null : null
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
   useBoardKeys({ ply: at, total, goto: keyGoto, flip })
@@ -354,10 +360,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
   const lastMove = useMemo<[string, string] | null>(() => (lastFrom && lastTo ? [lastFrom, lastTo] : null), [lastFrom, lastTo])
   const score: Score | undefined = current ? current.scoreAfter : review ? positionScore(review, 0) : undefined
 
-  const coachExplanation = useMemo(() => {
-    if (!review || variant || at === 0 || !current || !moveRatingExplanation) return null
-    return buildCoachExplanation(current, parsed.fens[at - 1], positionScore(review, at - 1), replyLine)
-  }, [review, variant, at, current, parsed.fens, replyLine, moveRatingExplanation])
+  const coachExplanation = at > 0 ? preparedCoach[at - 1]?.coach ?? null : null
 
   const pickedUci = pickedLine?.pv[lineStep]
   const [animatedArrows, setAnimatedArrows] = useState<CoachArrow[]>([])
