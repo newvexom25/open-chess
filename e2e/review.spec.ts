@@ -76,7 +76,7 @@ async function seedReviewed(page: Page) {
   ])
 }
 
-test('a retried move is marked like a puzzle answer, and Best move and Retry stay', async ({ page }) => {
+test('a retried move is marked like a puzzle answer, and Retry exits after the correct move', async ({ page }) => {
   await seedReviewed(page)
   await page.goto('/#/review/reviewed?ply=3')
   await page.reload()
@@ -104,9 +104,8 @@ test('a retried move is marked like a puzzle answer, and Best move and Retry sta
   await expect(page.locator('cg-board square.right')).toBeVisible()
   await expect(page.getByText('Nf3 is the best move.', { exact: true })).toBeVisible()
 
-  // pressing Retry again leaves the retry: the game's own move is back, with its mark
-  await retry.click()
-  await expect(retry).toHaveAttribute('aria-pressed', 'false')
+  // A correct answer completes the retry, so the Retry control is removed and the review mark remains.
+  await expect(retry).toHaveCount(0)
   await expect(page.locator('.q-badge')).toBeVisible()
 })
 
