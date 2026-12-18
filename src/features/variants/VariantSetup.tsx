@@ -140,7 +140,7 @@ function Setup({ variant }: { variant: Variant }) {
           </div>
         </>
       }
-      list={<BotGrid selected={selected} onSelect={pickRival} />}
+      list={<BotGrid selected={selected} onSelect={pickRival} customBots={[]} />}
       footer={
         // as Play: colour on its own row, the clock and the helps beside each other, Play alone below
         <>
