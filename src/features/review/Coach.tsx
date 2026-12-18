@@ -18,11 +18,17 @@ function speakCoachText(text: string, lang: string): void {
     if (!clean) return
     const utterance = new SpeechSynthesisUtterance(clean)
     utterance.lang = lang || 'en'
-    utterance.rate = 1.02
+    utterance.rate = 1
+    const voices = window.speechSynthesis.getVoices()
+    const language = (lang || 'en').toLowerCase()
+    const voice = voices.find((v) => v.lang.toLowerCase() === language) ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
+    if (voice) utterance.voice = voice
     const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
     utterance.onstart = () => reportProgress(0)
     utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
     utterance.onend = () => reportProgress(1)
+    utterance.onerror = () => reportProgress(1)
+    window.speechSynthesis.resume()
     window.speechSynthesis.speak(utterance)
     // Let the parent board effect attach its listener before the first progress signal.
     window.setTimeout(() => reportProgress(0), 0)
