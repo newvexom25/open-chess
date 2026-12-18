@@ -74,6 +74,8 @@ function BoardView({
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
   // moves queued while the opponent thinks; chessground holds only one, so the queue lives here
   const [queue, setQueue] = useState<Premove[]>([])
+  const multiplePremovesRef = useRef(multiplePremoves)
+  multiplePremovesRef.current = multiplePremoves
   const queueOn = premoves && (movable === 'white' || movable === 'black')
 
   const chess = useMemo(() => {
@@ -147,7 +149,7 @@ function BoardView({
           // take the premove off chessground's single slot and into the queue
           set: (orig, dest) => {
             api.current?.cancelPremove()
-            setQueue((q) => addPremove(fenRef.current, useSettings.getState().multiplePremoves ? q : [], orig, dest))
+            setQueue((q) => addPremove(fenRef.current, multiplePremovesRef.current ? q : [], orig, dest))
           },
         },
       },
