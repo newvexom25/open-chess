@@ -617,7 +617,7 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
               </button>
             )}
             <button
-              className="btn btn-ghost btn-icon ml-auto"
+              className={`btn btn-ghost btn-icon ${inMoves ? '' : 'ml-auto'}`}
               onClick={() => setReviewSettingsOpen(true)}
               aria-label="Review settings"
               title="Review settings"
