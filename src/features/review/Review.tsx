@@ -289,9 +289,10 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
       if (move.quality === 'book') return null
       const why = explainPly(review, parsed.fens, ply)
       const coach = buildCoachExplanation(move, parsed.fens[ply - 1], positionScore(review, ply - 1), bestLineAt(review, ply))
-      return { why, coach }
+      const speech = [coachSentence(move, null, move.san, t), coach?.text].filter(Boolean).join('. ')
+      return { why, coach, speech }
     })
-  }, [review, parsed.fens, variant, moveRatingExplanation])
+  }, [review, parsed.fens, variant, moveRatingExplanation, t])
   const why = at > 0 ? preparedCoach[at - 1]?.why ?? null : null
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
@@ -650,6 +651,7 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
                 move={current}
                 why={why}
                 coach={coachExplanation}
+                preparedSpeech={at > 0 ? preparedCoach[at - 1]?.speech : undefined}
                 retry={retry}
                 variation={!!variation && !retry}
                 onBest={showBest}
