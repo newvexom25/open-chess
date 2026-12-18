@@ -48,6 +48,7 @@ export function Coach({
   onRetry,
   opening,
   variant,
+  preparedSpeech,
 }: {
   move?: MoveReview
   /** named at the start position, where there is no move to judge yet */
@@ -68,7 +69,7 @@ export function Coach({
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
-  const spokenLine = move ? (retry ? headline : whyText ? `${headline}. ${whyText}` : headline) : ''
+  const spokenLine = move ? (retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
 
   useEffect(() => {
     if (!move || !speechEnabled) {
@@ -126,7 +127,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label={speechEnabled ? 'Mute coach voice' : 'Unmute coach voice'}
             title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
-            onClick={() => setSettings({ coachVoice: !speechEnabled })}
+            onClick={() => { if (!speechEnabled) speakCoachText(spokenLine, i18n.language); else if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); setSettings({ coachVoice: !speechEnabled }) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
