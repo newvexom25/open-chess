@@ -204,7 +204,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
 
   // analyze when missing
   useEffect(() => {
-    if (game.review && game.review.engineId === (source.engineId ?? null)) return
+    if (game.review && game.review.engineId === (source.engineId ?? null) && game.review.depth === depth) return
     const signal = { cancelled: false }
     setProgress({ done: 0, total: 1, eta: null })
     setEngineFailed(false)
