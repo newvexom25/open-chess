@@ -19,16 +19,28 @@ function reportProgress(progress: number) {
   }
 }
 
+function speechLocale(lang: string): string {
+  const requested = (lang || 'en').replace('_', '-')
+  // Keep the spoken English accent consistent with a clear US English voice,
+  // regardless of the app's generic "en" interface locale.
+  return requested.toLowerCase() === 'en' || requested.toLowerCase().startsWith('en-')
+    ? 'en-US'
+    : requested
+}
+
 function speakInBrowser(text: string, lang: string): () => void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => undefined
   try {
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = lang || 'en'
-    utterance.rate = 1
-    const language = (lang || 'en').toLowerCase()
+    const locale = speechLocale(lang)
+    utterance.lang = locale
+    utterance.rate = 0.96
+    const language = locale.toLowerCase()
     const voices = window.speechSynthesis.getVoices()
     const voice = voices.find((v) => v.lang.toLowerCase() === language)
+      ?? voices.find((v) => v.lang.toLowerCase() === 'en-gb')
+      ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]) && !v.lang.toLowerCase().includes('-in'))
       ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
     if (voice) utterance.voice = voice
     utterance.onstart = () => reportProgress(0)
@@ -92,7 +104,7 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0): () =
       try {
         for (const chunk of speechChunks(text)) {
           if (!active || request !== speechGeneration) break
-          await NativeTts.speak({ text: chunk, lang: lang || 'en', voiceId })
+          await NativeTts.speak({ text: chunk, lang: speechLocale(lang), voiceId })
         }
       } catch {
         if (active && request === speechGeneration) speakInBrowser(text, lang)
