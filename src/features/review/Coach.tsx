@@ -127,9 +127,9 @@ export function Coach({
             type="button"
             className="btn px-2 py-1"
             aria-pressed={speechEnabled}
-            aria-label={speechEnabled ? 'Mute coach voice' : 'Unmute coach voice'}
-            title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
-            onClick={() => { if (!speechEnabled) speakCoachText(spokenLine, i18n.language); else if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); setSettings({ coachVoice: !speechEnabled }) }}
+            aria-label="Speak explanation"
+            title="Speak explanation"
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); speakCoachText(spokenLine, i18n.language) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
