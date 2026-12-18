@@ -44,6 +44,14 @@ function speakInBrowser(text: string, lang: string): () => void {
   }
 }
 
+/** Stop speech on the active platform. */
+export function stopCoachSpeech(): void {
+  if (Capacitor.getPlatform() === 'android') void NativeTts.stop().catch(() => undefined)
+  else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel() } catch { /* unavailable WebView */ }
+  }
+}
+
 /** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
 export function speakCoachText(rawText: string, lang: string): () => void {
   const text = rawText.replace(/\\s+/g, ' ').trim()
