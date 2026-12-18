@@ -118,7 +118,7 @@ public class NativeTtsPlugin extends Plugin {
     @PluginMethod
     public void speak(PluginCall call) {
         String text = call.getString("text", "");
-        int voiceId = Math.max(0, Math.min(7, call.getInt("voiceId", 0)));
+        int voiceId = Math.max(0, Math.min(3, call.getInt("voiceId", 0)));
         float speed = Math.max(0.75f, Math.min(1.25f, call.getFloat("speed", 1.0f)));
         if (text == null || text.trim().isEmpty()) {
             call.resolve();
@@ -161,7 +161,7 @@ public class NativeTtsPlugin extends Plugin {
             new AudioFormat.Builder().setSampleRate(audio.getSampleRate())
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
-            bufferBytes, AudioTrack.MODE_STATIC, AudioTrack.AUDIO_SESSION_ID_GENERATE);
+            bufferBytes, AudioTrack.MODE_STATIC, 0);
         if (track.getState() != AudioTrack.STATE_INITIALIZED) {
             track.release();
             call.reject("Android could not open audio playback");
