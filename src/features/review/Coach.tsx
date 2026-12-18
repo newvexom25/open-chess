@@ -42,7 +42,6 @@ export function Coach({
 }) {
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
-  const speechVoice = useSettings((s) => s.coachVoiceId)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
@@ -55,8 +54,8 @@ export function Coach({
       stopCoachSpeech()
       return
     }
-    return speakCoachText(naturalSpokenLine, i18n.language, speechVoice)
-  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, speechVoice, i18n.language])
+    return speakCoachText(naturalSpokenLine, i18n.language)
+  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, i18n.language])
 
   if (!move)
     return (
