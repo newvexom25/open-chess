@@ -159,6 +159,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
   const coachVoice = useSettings((s) => s.coachVoice)
+  const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const { parsed, rules } = source
   const variant = source.variant?.variant
   const total = parsed.moves.length
@@ -283,9 +284,9 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
   // why the viewed move was bad; the line after it starts with the opponent's reply
   const { why, replyLine } = useMemo(() => {
     // the reasons are read off the position with the rules of chess: a variant's moves get their grade alone
-    if (!review || variant || at === 0) return { why: null, replyLine: undefined }
+    if (!review || variant || at === 0 || !moveRatingExplanation) return { why: null, replyLine: undefined }
     return { why: explainPly(review, parsed.fens, at), replyLine: bestLineAt(review, at) }
-  }, [review, parsed, at, variant])
+  }, [review, parsed, at, variant, moveRatingExplanation])
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
   useBoardKeys({ ply: at, total, goto: keyGoto, flip })
@@ -354,9 +355,9 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
   const score: Score | undefined = current ? current.scoreAfter : review ? positionScore(review, 0) : undefined
 
   const coachExplanation = useMemo(() => {
-    if (!review || variant || at === 0 || !current) return null
+    if (!review || variant || at === 0 || !current || !moveRatingExplanation) return null
     return buildCoachExplanation(current, parsed.fens[at - 1], positionScore(review, at - 1), replyLine)
-  }, [review, variant, at, current, parsed.fens, replyLine])
+  }, [review, variant, at, current, parsed.fens, replyLine, moveRatingExplanation])
 
   const pickedUci = pickedLine?.pv[lineStep]
   const [animatedArrows, setAnimatedArrows] = useState<CoachArrow[]>([])
