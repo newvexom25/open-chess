@@ -9,8 +9,8 @@ function squareName(square: string): string {
 
 export function speakableSan(san: string): string {
   const clean = san.trim().replace(/[!?]+$/, '')
-  if (clean === 'O-O' || clean === '0-0') return 'Castle kingside'
-  if (clean === 'O-O-O' || clean === '0-0-0') return 'Castle queenside'
+  if (clean === 'O-O' || clean === '0-0') return 'castling kingside'
+  if (clean === 'O-O-O' || clean === '0-0-0') return 'castling queenside'
 
   const match = /^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=([QRBN]))?([+#])?$/.exec(clean)
   if (!match) return san
@@ -20,11 +20,11 @@ export function speakableSan(san: string): string {
   const origin = originHint
     ? originHint.length === 2 ? ` from ${squareName(originHint)}` : ` from file ${originHint.toUpperCase()}`
     : ''
-  const action = capture ? 'captures on' : 'moves to'
-  let spoken = `The ${piece}${origin} ${action} ${squareName(destination)}`
+  const action = capture ? `a ${piece} capture${origin} on` : `a ${piece} move${origin} to`
+  let spoken = `${action} ${squareName(destination)}`
   if (promotion) spoken += `, promoting to a ${PIECE_NAMES[promotion]}`
-  if (check === '#') spoken += ' and checkmates'
-  else if (check === '+') spoken += ' and gives check'
+  if (check === '#') spoken += ', delivering checkmate'
+  else if (check === '+') spoken += ', giving check'
   return spoken
 }
 
