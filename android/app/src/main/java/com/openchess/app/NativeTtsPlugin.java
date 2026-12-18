@@ -2,6 +2,7 @@ package com.openchess.app;
 
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.SystemClock;
 
@@ -182,7 +183,7 @@ public class NativeTtsPlugin extends Plugin {
             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
             .build();
         AudioTrack track = new AudioTrack(attributes, format, bufferSize,
-            AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
+            AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
         if (track.getState() != AudioTrack.STATE_INITIALIZED) {
             track.release();
             throw new IllegalStateException("Android could not initialize the audio output");
