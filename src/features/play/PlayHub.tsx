@@ -234,7 +234,7 @@ export default function PlayHub() {
       }
       list={
         tab === 'bots' ? (
-          <BotGrid selected={selected} onSelect={select} />
+          <BotGrid selected={selected} onSelect={select} customBots={customEngineBots} />
         ) : tab === 'clones' ? (
           <div className="space-y-1">
             {cloneBots.length === 0 && cloneRows && (
