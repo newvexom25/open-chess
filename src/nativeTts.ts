@@ -46,7 +46,6 @@ function speakInBrowser(text: string, lang: string): () => void {
   }
 }
 
-/** Keep each model inference short: long review paragraphs can otherwise create very large audio buffers. */
 function speechChunks(text: string, maxLength = 180): string[] {
   const chunks: string[] = []
   let rest = text.trim()
@@ -60,7 +59,6 @@ function speechChunks(text: string, maxLength = 180): string[] {
   return chunks
 }
 
-/** Stop speech on the active platform and invalidate any pending native request. */
 export function stopCoachSpeech(): void {
   speechGeneration++
   if (activeListener) {
@@ -73,7 +71,7 @@ export function stopCoachSpeech(): void {
   }
 }
 
-/** Speak with Android's selected offline voice, falling back to browser speech on web or native failure. */
+/** Android uses its installed TTS service; web uses browser speech synthesis. */
 export function speakCoachText(rawText: string, lang: string, voiceId = 0): () => void {
   const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
@@ -92,8 +90,7 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0): () =
       }
       activeListener = handle
       try {
-        const chunks = speechChunks(text)
-        for (const chunk of chunks) {
+        for (const chunk of speechChunks(text)) {
           if (!active || request !== speechGeneration) break
           await NativeTts.speak({ text: chunk, lang: lang || 'en', voiceId })
         }
