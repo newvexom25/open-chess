@@ -53,6 +53,7 @@ export function normalizeChotuIpa(ipa: string, british: boolean): string {
     ['ç', 'k'],
     ['ɐ', 'ə'],
     ['ɬ', 'l'],
+    ['ɫ', 'l'],
     ['\u0303', ''],
   ]
   for (const [from, to] of mapping) phones = replaceAll(phones, from, to)
