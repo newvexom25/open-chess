@@ -63,7 +63,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation 'com.github.k2-fsa:sherpa-onnx:v2.0.3'
+    // The Android AAR already contains these classes; its published JVM helper dependency
+    // duplicates them on Android's runtime classpath.
+    implementation('com.github.k2-fsa:sherpa-onnx:v2.0.3') {
+        exclude group: 'com.github.k2-fsa.sherpa-onnx', module: 'sherpa-onnx-jvm'
+    }
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
