@@ -92,7 +92,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label="Speak explanation"
             title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language, speechVoice) }}
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
