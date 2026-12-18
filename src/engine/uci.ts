@@ -29,6 +29,10 @@ export class UciWorker {
       const err = new Error(e.message || `${name} failed to load`)
       if (this.fail(err)) this.onFail?.(err)
     }
+    this.worker.onmessageerror = () => {
+      const err = new Error(`${name} sent a message the app could not read`)
+      if (this.fail(err)) this.onFail?.(err)
+    }
   }
 
   /** Set once the worker has crashed, failed to load or been terminated. */
@@ -48,7 +52,14 @@ export class UciWorker {
 
   /** A command, or any other message the engine build understands. */
   post(msg: unknown) {
-    this.worker.postMessage(msg)
+    if (this.error) throw this.error
+    try {
+      this.worker.postMessage(msg)
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause))
+      if (this.fail(err)) this.onFail?.(err)
+      throw err
+    }
   }
 
   /**
