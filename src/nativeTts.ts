@@ -79,7 +79,7 @@ export function speakCoachText(rawText: string, lang: string, voiceName?: string
       })
     })
     .catch(() => {
-      if (active) speakInBrowser(text, lang)
+      if (active) speakInBrowser(text, lang, voiceName)
     })
 
   return () => {
