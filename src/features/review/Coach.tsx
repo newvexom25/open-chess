@@ -9,33 +9,7 @@ import type { CoachExplanation, Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
 import { useSettings } from '../../settings'
-
-function speakCoachText(text: string, lang: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  try {
-    window.speechSynthesis.cancel()
-    const clean = text.replace(/\s+/g, ' ').trim()
-    if (!clean) return
-    const utterance = new SpeechSynthesisUtterance(clean)
-    utterance.lang = lang || 'en'
-    utterance.rate = 1
-    const voices = window.speechSynthesis.getVoices()
-    const language = (lang || 'en').toLowerCase()
-    const voice = voices.find((v) => v.lang.toLowerCase() === language) ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
-    if (voice) utterance.voice = voice
-    const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
-    utterance.onstart = () => reportProgress(0)
-    utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
-    utterance.onend = () => reportProgress(1)
-    utterance.onerror = () => reportProgress(1)
-    window.speechSynthesis.resume()
-    window.speechSynthesis.speak(utterance)
-    // Let the parent board effect attach its listener before the first progress signal.
-    window.setTimeout(() => reportProgress(0), 0)
-  } catch {
-    // Ignore speech synthesis errors on restricted WebViews
-  }
-}
+import { speakCoachText, stopCoachSpeech } from '../../nativeTts'
 
 /** The viewed move: its quality, why, and the best move or a retry. */
 export function Coach({
@@ -75,25 +49,10 @@ export function Coach({
 
   useEffect(() => {
     if (!move || !speechEnabled) {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel()
-        } catch {
-          // ignore
-        }
-      }
+      stopCoachSpeech()
       return
     }
-    speakCoachText(spokenLine, i18n.language)
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel()
-        } catch {
-          // ignore
-        }
-      }
-    }
+    return speakCoachText(spokenLine, i18n.language)
   }, [move?.ply, retry, spokenLine, speechEnabled, i18n.language])
 
   if (!move)
@@ -131,7 +90,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label="Speak explanation"
             title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); speakCoachText(spokenLine, i18n.language) }}
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(spokenLine, i18n.language) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
