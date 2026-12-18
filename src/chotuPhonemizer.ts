@@ -1,3 +1,8 @@
+import createEphone from 'ephone'
+// The published runtime exports en_all, but its declaration file omits named language packs.
+// @ts-expect-error This is a documented runtime export from ephone 1.0.2.
+import { en_all } from 'ephone'
+
 type Ephone = {
   setVoice(name: string): unknown
   textToIpa(text: string): string
