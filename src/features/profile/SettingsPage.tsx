@@ -157,7 +157,7 @@ export default function SettingsPage() {
               >
                 Preview selected voice
               </button>
-              <p className="text-xs text-fg-3">Four offline English voices are included. The first Android build downloads and packages the voice model.</p>
+              <p className="text-xs text-fg-3">Voice profiles use the English voices installed in your Android speech service. For the clearest accent, install a high-quality English (United States) voice in your phone's Text-to-speech settings.</p>
             </div>
           )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
