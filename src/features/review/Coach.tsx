@@ -58,6 +58,8 @@ export function Coach({
   why: Explanation | null
   /** Rich per-move explanation with varied sentences and step-by-step arrows */
   coach?: CoachExplanation | null
+  /** Speech text prepared with the full game's explanations before the move view opens. */
+  preparedSpeech?: string
   retry: RetryPhase | null
   variation: boolean
   onBest: () => void
