@@ -15,6 +15,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
 
@@ -92,22 +98,20 @@ public class NativeTtsPlugin extends Plugin {
         copyAssetIfMissing(MODEL_DIR + "/tokens.txt", tokens);
         copyAssetIfMissing(MODEL_DIR + "/voices.bin", voices);
 
-        OfflineTtsKittenModelConfig kittenConfig = OfflineTtsKittenModelConfig.builder()
-            .setModel(model.getAbsolutePath())
-            .setVoices(voices.getAbsolutePath())
-            .setTokens(tokens.getAbsolutePath())
-            .build();
-        OfflineTtsModelConfig modelConfig = OfflineTtsModelConfig.builder()
-            .setKitten(kittenConfig)
-            .setNumThreads(Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors())))
-            .setDebug(false)
-            .build();
-        OfflineTtsConfig config = OfflineTtsConfig.builder()
-            .setModel(modelConfig)
-            .setMaxNumSentences(1)
-            .build();
-        OfflineTts created = new OfflineTts(config);
-        if (created.getNumSpeakers() < 4) {
+        OfflineTtsKittenModelConfig kittenConfig = new OfflineTtsKittenModelConfig(
+            model.getAbsolutePath(), voices.getAbsolutePath(), tokens.getAbsolutePath(), "", 1.0f, "");
+        OfflineTtsModelConfig modelConfig = new OfflineTtsModelConfig(
+            new OfflineTtsVitsModelConfig("", "", "", "", "", 0.667f, 0.8f, 1.0f),
+            new OfflineTtsMatchaModelConfig("", "", "", "", "", "", 1.0f, 1.0f),
+            new OfflineTtsKokoroModelConfig("", "", "", "", "", "", "", 1.0f),
+            new OfflineTtsZipVoiceModelConfig("", "", "", "", "", "", 0.1f, 0.5f, 0.1f, 1.0f),
+            kittenConfig,
+            new OfflineTtsPocketModelConfig("", "", "", "", "", "", "", 50),
+            new OfflineTtsSupertonicModelConfig("", "", "", "", "", "", ""),
+            Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors())), false, "cpu");
+        OfflineTtsConfig config = new OfflineTtsConfig(modelConfig, "", "", 1, 0.2f);
+        OfflineTts created = new OfflineTts(getContext().getAssets(), config);
+        if (created.numSpeakers() < 4) {
             created.release();
             throw new IllegalStateException("The bundled voice model does not contain the expected speakers");
         }
