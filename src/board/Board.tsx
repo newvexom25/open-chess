@@ -31,6 +31,7 @@ export interface BoardProps {
   /** extra square classes, e.g. hints or wrong-move flashes */
   highlights?: Map<string, string>
   premoves?: boolean
+  multiplePremoves?: boolean
   /** finished game: marks both kings with the outcome (an imported game's reason may be any text) */
   outcome?: GameEnd<string> | null
   className?: string
@@ -54,6 +55,7 @@ function BoardView({
   badge,
   highlights,
   premoves = false,
+  multiplePremoves = true,
   outcome,
   className = '',
 }: BoardProps) {
@@ -145,7 +147,7 @@ function BoardView({
           // take the premove off chessground's single slot and into the queue
           set: (orig, dest) => {
             api.current?.cancelPremove()
-            setQueue((q) => addPremove(fenRef.current, q, orig, dest))
+            setQueue((q) => addPremove(fenRef.current, multiplePremoves ? q : [], orig, dest))
           },
         },
       },
