@@ -44,7 +44,6 @@ export function normalizeChotuIpa(ipa: string, british: boolean): string {
     ['ɔ^ɪ', 'Y'], ['ɔɪ', 'Y'],
     ['ə^l', 'ᵊl'], ['əl', 'ᵊl'],
     ['ʲo', 'jo'], ['ʲə', 'jə'],
-    ['e', 'A'],
     ['ʲ', ''],
     ['ɚ', 'əɹ'],
     ['r', 'ɹ'],
@@ -87,6 +86,8 @@ export function normalizeChotuIpa(ipa: string, british: boolean): string {
     phones = replaceAll(phones, 'ː', '')
   }
 
+  // Apply the general /e/ token only after the British centring-diphthong rules.
+  phones = replaceAll(phones, 'e', 'A')
   phones = replaceAll(phones, 'o', 'ɔ')
   phones = replaceAll(phones, 'ɾ', 'T')
   phones = replaceAll(phones, 'ʔ', 't')
