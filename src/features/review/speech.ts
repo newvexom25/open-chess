@@ -31,6 +31,6 @@ export function speakableSan(san: string): string {
 
 /** Replace SAN tokens in a coach sentence, leaving ordinary prose untouched. */
 export function speakableChessText(text: string): string {
-  const sanPattern = /\\b(?:O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)\\b/g
+  const sanPattern = /\b(?:O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)\b/g
   return text.replace(sanPattern, (san) => speakableSan(san))
 }
