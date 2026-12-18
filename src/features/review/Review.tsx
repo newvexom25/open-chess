@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical, Gear } from '@phosphor-icons/react'
@@ -380,7 +381,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     setAnimatedArrows([])
     // When speech is available, reveal each arrow as the spoken explanation advances.
     // Browsers without speech synthesis retain the timed visual-only sequence.
-    if (coachVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (coachVoice && typeof window !== 'undefined' && ('speechSynthesis' in window || Capacitor.getPlatform() === 'android')) {
       const onProgress = (event: Event) => {
         const progress = (event as CustomEvent<{ progress?: number }>).detail?.progress ?? 0
         const visible = coachExplanation.steps.filter((_, i) => i === 0 || progress >= i / coachExplanation.steps.length)

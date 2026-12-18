@@ -115,7 +115,7 @@ export async function analyzeGame(
     if (!pos || signal?.cancelled) return stop()
     positions.push(pos)
     // every few positions: the whole array is rewritten each time, and at most a few get redone
-    if (positions.length % SAVE_EVERY === 0) savePartial(game.id, depth, game.pgn, positions)
+    if (positions.length % SAVE_EVERY === 0) savePartial(game.id, depth, game.pgn, positions, undefined, engineId)
     onProgress(i + 1, total)
   }
   const moves = classifyMoves(positions, parsed.moves, (fen, ply) => !!analyst.isBook?.(fen, ply), undefined, analyst.grade)
