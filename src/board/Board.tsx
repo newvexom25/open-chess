@@ -147,7 +147,7 @@ function BoardView({
           // take the premove off chessground's single slot and into the queue
           set: (orig, dest) => {
             api.current?.cancelPremove()
-            setQueue((q) => addPremove(fenRef.current, multiplePremoves ? q : [], orig, dest))
+            setQueue((q) => addPremove(fenRef.current, useSettings.getState().multiplePremoves ? q : [], orig, dest))
           },
         },
       },
