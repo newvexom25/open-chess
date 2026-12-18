@@ -300,7 +300,7 @@ export default function PlayHub() {
           <button
             className={`btn btn-lg w-full ${hasSaved ? '' : 'btn-primary'}`}
             onClick={start}
-            disabled={(tab === 'clones' && !selected.clone) || (tab === 'bots' && picks.bots.startsWith('custom-') && !customEngineRows)}
+            disabled={(tab === 'clones' && !selected.clone) || (tab === 'bots' && (picks.bots ?? '').startsWith('custom-') && !customEngineRows)}
           >
             {t('play.play')}
           </button>
