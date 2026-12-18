@@ -91,9 +91,9 @@ export function Coach({
             type="button"
             className="btn px-2 py-1"
             aria-pressed={speechEnabled}
-            aria-label="Speak explanation"
-            title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId) }}
+            aria-label={speechEnabled ? 'Mute voice' : 'Speak explanation'}
+            title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
+            onClick={() => setSettings({ coachVoice: !speechEnabled })}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
