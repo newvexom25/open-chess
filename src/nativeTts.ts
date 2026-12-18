@@ -60,7 +60,7 @@ export function stopCoachSpeech(): void {
 
 /** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
 export function speakCoachText(rawText: string, lang: string, voiceName?: string): () => void {
-  const text = rawText.replace(/\\s+/g, ' ').trim()
+  const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang, voiceName)
@@ -75,7 +75,7 @@ export function speakCoachText(rawText: string, lang: string, voiceName?: string
         return
       }
       void NativeTts.speak({ text, lang: lang || 'en', voiceName }).catch(() => {
-        if (active) speakInBrowser(text, lang)
+        if (active) speakInBrowser(text, lang, voiceName)
       })
     })
     .catch(() => {
