@@ -1,6 +1,4 @@
 import { useMemo, type ReactNode } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../../db/db'
 import { useTranslation } from 'react-i18next'
 import { Shuffle } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
@@ -9,17 +7,14 @@ import { useSettings } from '../../settings'
 import { botName, type Bot } from './bots'
 import { BotAvatar } from './BotAvatar'
 import { STANDARD_BOTS, STANDARD_GROUPS } from './standardBots'
-import { botFromRef } from './botRef'
 
 /** The look of a bot button: ringed when it is the picked one, tinted on hover otherwise. */
 export const pickedClass = (picked: boolean) => (picked ? 'bg-raise-2 ring-2 ring-accent' : 'hover:bg-raise')
 
 /** The bots by group, each with its portrait and rating: where a game picks its opponent. */
-export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot: Bot) => void }) {
+export function BotGrid({ selected, onSelect, customBots }: { selected: Bot; onSelect: (bot: Bot) => void; customBots: Bot[] }) {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
-  const customRows = useLiveQuery(() => db.customEngines.toArray(), [])
-  const customBots = useMemo(() => (customRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((bot): bot is Bot => !!bot), [customRows])
   const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
   return (
     // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
