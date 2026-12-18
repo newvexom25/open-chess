@@ -26,7 +26,7 @@ android {
     namespace = "com.openchess.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.openchess.app"
+        applicationId "com.openchess.app.test"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode appVersionCode
         versionName appVersion
