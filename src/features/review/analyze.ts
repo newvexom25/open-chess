@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { sharedEngine } from '../../engine/engine'
+import { sharedEngine, type Engine } from '../../engine/engine'
 import { getCachedEval, isCut, putCachedEval, reviewSearchOptions, toPositionEval } from './positionEval'
 import { classifyMoves, gameAccuracy, repetitionDraws, terminalScore, winPercent, type GradeRules, type PositionEval } from './classify'
 import { bookChecker } from '../../chess/openings'
@@ -53,8 +53,8 @@ export interface Analyst {
 }
 
 /** Stockfish over a chess game, sharing its searches with the feedback given during the game. */
-export async function chessAnalyst(parsed: ParsedGame, depth: number): Promise<Analyst> {
-  const engine = sharedEngine()
+export async function chessAnalyst(parsed: ParsedGame, depth: number, selectedEngine: Engine = sharedEngine()): Promise<Analyst> {
+  const engine = selectedEngine
   await engine.newGame()
   const isBook = await bookChecker()
   const total = parsed.fens.length
@@ -98,6 +98,7 @@ export async function analyzeGame(
   analyst: Analyst,
   onProgress: (done: number, total: number) => void,
   signal?: Signal,
+  engineId: string | null = null,
 ): Promise<GameRow['review'] | null> {
   // resume where an interrupted review of this game stopped
   const positions: PositionEval[] = loadPartial(game.id, depth, game.pgn, parsed.fens)
@@ -120,7 +121,7 @@ export async function analyzeGame(
   const curve = positions.map((p) => winPercent(p.score))
   // short PVs are all the lines panel shows, and keep the synced row small
   const lines = positions.map((p) => p.lines)
-  const review = { depth, accuracy: gameAccuracy(curve, fenTurn(parsed.startFen)), moves, curve, lines }
+  const review = { depth, engineId, accuracy: gameAccuracy(curve, fenTurn(parsed.startFen)), moves, curve, lines }
   await put<GameRow>('games', { ...game, review })
   clearPartial(game.id)
   return review
