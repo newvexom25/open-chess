@@ -2,7 +2,6 @@ package com.openchess.app;
 
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
 import android.speech.tts.UtteranceProgressListener;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -88,24 +87,6 @@ public class NativeTtsPlugin extends Plugin {
         if (languageStatus == TextToSpeech.LANG_MISSING_DATA || languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
             call.reject("The selected Android speech engine does not support English");
             return;
-        }
-
-        String requestedVoice = call.getString("voiceName", "");
-        if (requestedVoice != null && !requestedVoice.isEmpty()) {
-            Voice selectedVoice = null;
-            if (tts.getVoices() != null) {
-                for (Voice voice : tts.getVoices()) {
-                    if (voice.getName().equalsIgnoreCase(requestedVoice)) {
-                        selectedVoice = voice;
-                        break;
-                    }
-                }
-            }
-            if (selectedVoice == null) {
-                call.reject("Voice " + requestedVoice + " is not available in the selected Android TTS engine. Select the Sherpa Kitten Nano engine in Android settings.");
-                return;
-            }
-            tts.setVoice(selectedVoice);
         }
 
         currentTextLength = text.length();
