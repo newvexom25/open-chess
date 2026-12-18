@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
-import { importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine } from './customEngines'
+import { customEngineWorker, importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine } from './customEngines'
 import { Panel } from '../ui/kit'
 import { Chess } from 'chess.js'
 import { Engine } from './engine'
-import { customEngineWorker } from './customEngines'
 import { START_FEN, parseUci } from '../chess/util'
 
 /** Local-only manager for single-file browser UCI workers. Imported scripts execute in a Worker. */
@@ -21,8 +20,8 @@ export function CustomEngineManager() {
     setBusy(true)
     setMessage('')
     try {
-      await action()
-      setMessage('Saved.')
+      const result = await action()
+      setMessage(typeof result === 'string' ? result : 'Saved.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not install this engine.')
     } finally {
@@ -95,7 +94,7 @@ export function CustomEngineManager() {
                 const move = parseUci(result.bestmove)
                 const legal = new Chess(START_FEN).moves({ verbose: true }).some((m) => m.from === move.from && m.to === move.to && (m.promotion ?? undefined) === move.promotion)
                 if (!legal) throw new Error('The engine returned an illegal move.')
-                setMessage(`${engine.name} passed: UCI handshake and legal move confirmed.`)
+                return `${engine.name} passed: UCI handshake and legal move confirmed.`
               } finally {
                 testEngine.destroy()
                 worker.revoke()
