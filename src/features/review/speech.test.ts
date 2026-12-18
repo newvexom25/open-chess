@@ -16,6 +16,6 @@ describe('speakableSan', () => {
   })
   it('leaves prose and unknown notation unchanged', () => {
     expect(speakableSan('hello')).toBe('hello')
-    expect(speakableChessText('You played fxd1 and won material.')).toBe('You played The pawn from file F captures on file D, rank 1 and won material.')
+    expect(speakableChessText('You played fxd1 and won material.')).toBe('You played The pawn from file F captures on square D 1 and won material.')
   })
 })
