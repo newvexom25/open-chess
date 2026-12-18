@@ -3,7 +3,7 @@ import { speakableChessText, speakableSan } from './speech'
 
 describe('speakableSan', () => {
   it('speaks pawn captures without spelling SAN', () => {
-    expect(speakableSan('fxd1')).toBe('The pawn from file F captures on file D, rank 1')
+    expect(speakableSan('fxd1')).toBe('The pawn from file F captures on square D 1')
   })
   it('speaks piece captures and quiet moves', () => {
     expect(speakableSan('Rxf6')).toBe('The rook captures on square F 6')
