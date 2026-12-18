@@ -47,7 +47,7 @@ export interface Settings {
   sound: boolean
   /** Speak move-review explanations automatically. */
   coachVoice: boolean
-  /** Kitten Nano speaker index (0-7) used by Android coach narration. */
+  /** Kitten Nano speaker index (0-3) used by Android coach narration. */
   coachVoiceId: number
   soundSet: SoundSet
   coords: boolean
@@ -136,7 +136,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     const key = k as keyof Settings
     const now = current[key]
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
-    if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
+    if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 3)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too
