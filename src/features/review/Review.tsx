@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical, Gear } from '@phosphor-icons/react'
 import { VideoExport, canExportVideo } from './video/VideoExport'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { Board } from '../../board/Board'
@@ -19,7 +19,7 @@ import { playMoveSound, play } from '../../chess/sounds'
 import type { Score } from '../../engine/engine'
 import type { GameRow } from '../../db/db'
 import { useSettings } from '../../settings'
-import { BoardScreenSkeleton, Panel, ProgressBar, Sheet, focusPageHeading, previousIsInApp, toast } from '../../ui/kit'
+import { BoardScreenSkeleton, Panel, ProgressBar, Sheet, Toggle, focusPageHeading, previousIsInApp, toast } from '../../ui/kit'
 import { NotFound } from '../../ui/NotFound'
 import { useBotById } from '../play/useBotById'
 import { OpeningRow, useOpeningAt } from '../openings/OpeningRow'
@@ -159,6 +159,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
   const coachVoice = useSettings((s) => s.coachVoice)
+  const setSettings = useSettings((s) => s.set)
   const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const { parsed, rules } = source
   const variant = source.variant?.variant
@@ -172,6 +173,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // a ?ply past the end of the game lands on its last move
   const [ply, setPly] = useState(() => Math.min(total, Math.max(0, Math.floor(Number(search.get('ply')) || 0))))
   const [moreOpen, setMoreOpen] = useState(false)
+  const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false)
   const headerRef = useRef<HTMLDivElement>(null)
   const keyLabelId = useId()
   const [orientation, setOrientation] = useState<'white' | 'black'>(row.userColor === 'b' ? 'black' : 'white')
@@ -615,7 +617,15 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
               </button>
             )}
             <button
-              className={`btn btn-ghost btn-icon -mr-2 ${inMoves ? '' : 'ml-auto'}`}
+              className="btn btn-ghost btn-icon ml-auto"
+              onClick={() => setReviewSettingsOpen(true)}
+              aria-label="Review settings"
+              title="Review settings"
+            >
+              <Gear size={20} weight="bold" />
+            </button>
+            <button
+              className={`btn btn-ghost btn-icon -mr-2`}
               onClick={flip}
               aria-label={t('common.flip')}
               title={t('common.flip')}
@@ -749,6 +759,12 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
             />
           )}
           {/* the summary's other actions, for the moves view */}
+          <Sheet open={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} title="Review settings">
+            <div className="divide-y divide-line px-4">
+              <Toggle checked={moveRatingExplanation} onChange={(v) => setSettings({ moveRatingExplanation: v })} label="Move-rating explanations" />
+              <Toggle checked={coachVoice} onChange={(v) => setSettings({ coachVoice: v })} label="Text-to-speech" />
+            </div>
+          </Sheet>
           <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('review.more')}>
             <ReviewActions
               onExport={() => {
