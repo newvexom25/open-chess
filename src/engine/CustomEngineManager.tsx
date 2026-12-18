@@ -3,6 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine } from './customEngines'
 import { Panel } from '../ui/kit'
+import { Chess } from 'chess.js'
+import { Engine } from './engine'
+import { customEngineWorker } from './customEngines'
+import { START_FEN, parseUci } from '../chess/util'
 
 /** Local-only manager for single-file browser UCI workers. Imported scripts execute in a Worker. */
 export function CustomEngineManager() {
@@ -81,6 +85,22 @@ export function CustomEngineManager() {
               value={renames[engine.id] ?? engine.name}
               onChange={(e) => setRenames((old) => ({ ...old, [engine.id]: e.target.value }))}
             />
+            <button className="btn" disabled={busy} onClick={() => void run(async () => {
+              const worker = customEngineWorker(engine.source)
+              const testEngine = new Engine(worker.url, engine.name, true)
+              try {
+                await testEngine.newGame()
+                const result = await testEngine.search(START_FEN, { depth: 1 })
+                if (!result.bestmove) throw new Error('The engine completed its UCI handshake but returned no move.')
+                const move = parseUci(result.bestmove)
+                const legal = new Chess(START_FEN).moves({ verbose: true }).some((m) => m.from === move.from && m.to === move.to && (m.promotion ?? undefined) === move.promotion)
+                if (!legal) throw new Error('The engine returned an illegal move.')
+                setMessage(`${engine.name} passed: UCI handshake and legal move confirmed.`)
+              } finally {
+                testEngine.destroy()
+                worker.revoke()
+              }
+            })}>Test</button>
             <button className="btn" disabled={busy || !(renames[engine.id] ?? engine.name).trim()} onClick={() => void run(async () => {
               await renameCustomEngine(engine.id, renames[engine.id] ?? engine.name)
               setRenames((old) => { const next = { ...old }; delete next[engine.id]; return next })
