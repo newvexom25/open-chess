@@ -11,6 +11,7 @@ interface NativeTtsPlugin {
 
 const NativeTts = registerPlugin<NativeTtsPlugin>('NativeTts')
 let activeListener: PluginListenerHandle | undefined
+let speechGeneration = 0
 
 function reportProgress(progress: number) {
   if (typeof window !== 'undefined') {
@@ -45,8 +46,23 @@ function speakInBrowser(text: string, lang: string): () => void {
   }
 }
 
-/** Stop speech on the active platform. */
+/** Keep each model inference short: long review paragraphs can otherwise create very large audio buffers. */
+function speechChunks(text: string, maxLength = 180): string[] {
+  const chunks: string[] = []
+  let rest = text.trim()
+  while (rest.length > maxLength) {
+    let cut = rest.lastIndexOf(' ', maxLength)
+    if (cut < Math.floor(maxLength * 0.55)) cut = maxLength
+    chunks.push(rest.slice(0, cut).trim())
+    rest = rest.slice(cut).trim()
+  }
+  if (rest) chunks.push(rest)
+  return chunks
+}
+
+/** Stop speech on the active platform and invalidate any pending native request. */
 export function stopCoachSpeech(): void {
+  speechGeneration++
   if (activeListener) {
     void activeListener.remove()
     activeListener = undefined
@@ -57,36 +73,43 @@ export function stopCoachSpeech(): void {
   }
 }
 
-/** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
+/** Speak with Android's selected offline voice, falling back to browser speech on web or native failure. */
 export function speakCoachText(rawText: string, lang: string, voiceId = 0): () => void {
   const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
 
+  const request = speechGeneration
   let active = true
-  void NativeTts.addListener('progress', ({ progress }) => reportProgress(progress))
-    .then((handle) => {
-      activeListener = handle
-      if (!active) {
+  void NativeTts.addListener('progress', ({ progress }) => {
+    if (active && request === speechGeneration) reportProgress(progress)
+  })
+    .then(async (handle) => {
+      if (!active || request !== speechGeneration) {
         void handle.remove()
-        if (activeListener === handle) activeListener = undefined
         return
       }
-      void NativeTts.speak({ text, lang: lang || 'en', voiceId }).catch(() => {
-        if (active) speakInBrowser(text, lang)
-      })
+      activeListener = handle
+      try {
+        const chunks = speechChunks(text)
+        for (const chunk of chunks) {
+          if (!active || request !== speechGeneration) break
+          await NativeTts.speak({ text: chunk, lang: lang || 'en', voiceId })
+        }
+      } catch {
+        if (active && request === speechGeneration) speakInBrowser(text, lang)
+      } finally {
+        void handle.remove()
+        if (activeListener === handle) activeListener = undefined
+      }
     })
     .catch(() => {
-      if (active) speakInBrowser(text, lang)
+      if (active && request === speechGeneration) speakInBrowser(text, lang)
     })
 
   return () => {
     active = false
-    if (activeListener) {
-      void activeListener.remove()
-      activeListener = undefined
-    }
-    void NativeTts.stop().catch(() => undefined)
+    if (request === speechGeneration) stopCoachSpeech()
   }
 }
