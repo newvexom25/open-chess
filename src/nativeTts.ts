@@ -60,6 +60,13 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0): () =
   stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
+  if (!/^en(?:-|$)/i.test(lang || 'en')) {
+    reportProgress(1)
+    window.dispatchEvent(new CustomEvent('openchess:coach-error', {
+      detail: { message: 'Chotu voice currently supports English only.' },
+    }))
+    return () => undefined
+  }
 
   const request = speechGeneration
   const selectedVoice = Math.max(0, Math.min(CHOTU_VOICE_IDS.length - 1, Math.trunc(voiceId)))
