@@ -26,7 +26,7 @@ import { OpeningRow, useOpeningAt } from '../openings/OpeningRow'
 import { BotAvatar } from '../play/BotAvatar'
 import { playerName } from '../play/playerName'
 import { localDay } from '../../i18n/format'
-import { put } from '../../db/db'
+import { db, put } from '../../db/db'
 import { saveTextFile } from '../../ui/files'
 import { annotatedPgn } from './pgnExport'
 import { bestLineAt, buildCoachExplanation, explainPly, positionScore, type CoachArrow } from './explain'
@@ -34,6 +34,8 @@ import { playLine } from './rules'
 import { evalBefore } from './retry'
 import { SNAP_BACK_DELAY } from '../puzzles/usePuzzle'
 import { chessSource, type ReviewSource } from './source'
+import { Engine } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
 import { NO_OVERLAY, overlayReducer, overlayView, type OverlayAction } from './overlay'
 import { ReviewActions, Summary } from './Summary'
 import { Coach, coachSentence, describeWhy } from './Coach'
@@ -66,7 +68,7 @@ const NO_RULES = 'no-rules'
  * The stored game and what it is reviewed with: chess and Stockfish, or its variant's rules and
  * Fairy-Stockfish. Null when there is no such game, or none that can be read.
  */
-async function loadReview(id: string): Promise<Loaded | typeof NO_RULES | null> {
+async function loadReview(id: string, engineId: string | null): Promise<Loaded | typeof NO_RULES | null> {
   const game = await getGame(id)
   if (!game) return null
   const variant = variantById(game.variant)
@@ -81,7 +83,16 @@ async function loadReview(id: string): Promise<Loaded | typeof NO_RULES | null> 
     }
   }
   try {
-    return { game, source: variant && rules ? variantSource(game, variant, rules) : chessSource(game.pgn) }
+    if (variant && rules) return { game, source: variantSource(game, variant, rules) }
+    if (engineId) {
+      const custom = await db.customEngines.get(engineId)
+      if (custom) {
+        const worker = customEngineWorker(custom.source)
+        const engine = new Engine(worker.url, custom.name, true)
+        return { game, source: chessSource(game.pgn, engine, custom.id, true, worker.revoke) }
+      }
+    }
+    return { game, source: chessSource(game.pgn) }
   } catch {
     // a PGN chess.js can't read, or a start position the variant's rules don't take, is no game to show
     return null
@@ -96,13 +107,14 @@ export default function Review() {
   const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const reviewEngineId = useSettings((s) => s.reviewEngineId)
 
   useEffect(() => {
     let alive = true
     let source: ReviewSource | undefined
     setLoaded(undefined)
     setFailed(false)
-    loadReview(id).then(
+    loadReview(id, reviewEngineId).then(
       (r) => {
         if (r === NO_RULES) return alive && setFailed(true)
         if (!alive) return r?.source.dispose()
@@ -116,7 +128,7 @@ export default function Review() {
       alive = false
       source?.dispose()
     }
-  }, [id, attempt])
+  }, [id, attempt, reviewEngineId])
 
   if (failed)
     return (
@@ -191,7 +203,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
 
   // analyze when missing
   useEffect(() => {
-    if (game.review) return
+    if (game.review && game.review.engineId === (source.engineId ?? null)) return
     const signal = { cancelled: false }
     setProgress({ done: 0, total: 1, eta: null })
     setEngineFailed(false)
@@ -201,7 +213,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
       setProgress({ done, total, eta: done >= 3 && done < total ? ((performance.now() - t0) / done) * (total - done) : null })
     source
       .analyst(depth)
-      .then((analyst) => analyzeGame(game, parsed, depth, analyst, onProgress, signal))
+      .then((analyst) => analyzeGame(game, parsed, depth, analyst, onProgress, signal, source.engineId ?? null))
       .then(
         (review) => {
           if (review && !signal.cancelled) {
