@@ -100,7 +100,13 @@ public class NativeTtsPlugin extends Plugin {
         }
 
         stopCurrent(true);
-        Locale locale = Locale.forLanguageTag(language == null || language.isEmpty() ? "en" : language);
+        String requestedLanguage = language == null || language.isEmpty() ? "en" : language;
+        // "en" is ambiguous on Android and often resolves to the device's regional
+        // default (commonly en-IN). Use a predictable English coach accent instead.
+        if (requestedLanguage.equalsIgnoreCase("en") || requestedLanguage.toLowerCase(Locale.ROOT).startsWith("en-")) {
+            requestedLanguage = "en-US";
+        }
+        Locale locale = Locale.forLanguageTag(requestedLanguage);
         int languageResult = tts.setLanguage(locale);
         if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
             languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -120,7 +126,13 @@ public class NativeTtsPlugin extends Plugin {
                         matching.add(voice);
                     }
                 }
-                matching.sort(Comparator.comparing(Voice::getName));
+                matching.sort(Comparator
+                    .comparingInt((Voice voice) -> voice.getLocale().getCountry().equalsIgnoreCase(locale.getCountry()) ? 0 :
+                        voice.getLocale().getCountry().equalsIgnoreCase("GB") ? 1 :
+                        voice.getLocale().getCountry().equalsIgnoreCase("AU") ? 2 :
+                        voice.getLocale().getCountry().equalsIgnoreCase("CA") ? 3 :
+                        voice.getLocale().getCountry().equalsIgnoreCase("IN") ? 5 : 4)
+                    .thenComparing(Voice::getName));
                 if (!matching.isEmpty()) {
                     Voice selected = matching.get(Math.min(voiceId, matching.size() - 1));
                     tts.setVoice(selected);
