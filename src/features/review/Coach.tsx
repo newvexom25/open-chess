@@ -18,11 +18,17 @@ function speakCoachText(text: string, lang: string): void {
     if (!clean) return
     const utterance = new SpeechSynthesisUtterance(clean)
     utterance.lang = lang || 'en'
-    utterance.rate = 1.02
+    utterance.rate = 1
+    const voices = window.speechSynthesis.getVoices()
+    const language = (lang || 'en').toLowerCase()
+    const voice = voices.find((v) => v.lang.toLowerCase() === language) ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
+    if (voice) utterance.voice = voice
     const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
     utterance.onstart = () => reportProgress(0)
     utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
     utterance.onend = () => reportProgress(1)
+    utterance.onerror = () => reportProgress(1)
+    window.speechSynthesis.resume()
     window.speechSynthesis.speak(utterance)
     // Let the parent board effect attach its listener before the first progress signal.
     window.setTimeout(() => reportProgress(0), 0)
@@ -42,6 +48,7 @@ export function Coach({
   onRetry,
   opening,
   variant,
+  preparedSpeech,
 }: {
   move?: MoveReview
   /** named at the start position, where there is no move to judge yet */
@@ -51,6 +58,8 @@ export function Coach({
   why: Explanation | null
   /** Rich per-move explanation with varied sentences and step-by-step arrows */
   coach?: CoachExplanation | null
+  /** Speech text prepared with the full game's explanations before the move view opens. */
+  preparedSpeech?: string
   retry: RetryPhase | null
   variation: boolean
   onBest: () => void
@@ -62,7 +71,7 @@ export function Coach({
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
-  const spokenLine = move ? (retry ? headline : whyText ? `${headline}. ${whyText}` : headline) : ''
+  const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
 
   useEffect(() => {
     if (!move || !speechEnabled) {
@@ -99,11 +108,13 @@ export function Coach({
       </div>
     )
 
-  const offerBest = !!move.bestSan && !isBestLike(move.quality)
+  // Keep both escape routes visible throughout a retry, including the brief wrong-answer snap-back.
+  // A retry is an active training state, so the best-move action must not disappear mid-attempt.
+  const offerBest = !!move.bestSan && (!isBestLike(move.quality) || !!retry)
   return (
     // keyed by the move alone: the buttons below outlive the phases of a retry, focus included
     <div key={move.ply} className="enter border-b border-line p-4">
-      <div key={retry ?? 'move'} className={`flex items-start gap-3 ${retry ? 'enter' : ''}`}>
+      <div className={`flex items-start gap-3 ${retry ? 'enter' : ''}`}>
         <QualityIcon quality={retry === 'right' ? 'best' : retry === 'wrong' ? 'mistake' : move.quality} size={30} />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold leading-snug" style={{ color: retry ? undefined : qualityText(move.quality) }}>
@@ -118,9 +129,9 @@ export function Coach({
             type="button"
             className="btn px-2 py-1"
             aria-pressed={speechEnabled}
-            aria-label={speechEnabled ? 'Mute coach voice' : 'Unmute coach voice'}
-            title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
-            onClick={() => setSettings({ coachVoice: !speechEnabled })}
+            aria-label="Speak explanation"
+            title="Speak explanation"
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); speakCoachText(spokenLine, i18n.language) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>

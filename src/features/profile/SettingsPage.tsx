@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Eye, EyeSlash } from '@phosphor-icons/react'
 import { LinkRow, PageHeader, Panel, Segmented, Toggle } from '../../ui/kit'
 import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
-import { CustomEngineManager } from '../../engine/CustomEngineManager'
+import { db } from '../../db/db'
 
 const KNIGHTS = import.meta.glob('../../assets/pieces/*/wN.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const KINGS = import.meta.glob('../../assets/pieces/*/bK.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
@@ -13,6 +15,8 @@ const pieceUrl = (all: Record<string, string>, set: string) => Object.entries(al
 
 export default function SettingsPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const customEngines = useLiveQuery(() => db.customEngines.orderBy('createdAt').toArray(), [])
   const s = useSettings()
   // the token is pasted from another page: showing it lets the player check what was pasted
   const [showToken, setShowToken] = useState(false)
@@ -133,9 +137,15 @@ export default function SettingsPage() {
           <Toggle checked={s.autoQueen} onChange={(v) => s.set({ autoQueen: v })} label={t('settings.autoQueen')} />
         </Panel>
 
-        <CustomEngineManager />
-
         <Panel className="grid gap-4 p-4">
+          <div>
+            <label htmlFor="review-engine" className="font-semibold">Full game review engine</label>
+            <select id="review-engine" className="field mt-2 w-full" value={s.reviewEngineId ?? ''} onChange={(e) => s.set({ reviewEngineId: e.target.value || null })}>
+              <option value="">Built-in Stockfish</option>
+              {(customEngines ?? []).map((engine) => <option key={engine.id} value={engine.id}>{engine.name}</option>)}
+            </select>
+            <p className="mt-1 text-sm text-fg-3">Choose which installed engine analyses every position in standard chess game reviews. Variant reviews continue to use their compatible variant engine.</p>
+          </div>
           <div>
             <label htmlFor="depth" className="flex items-center justify-between font-semibold">
               {t('settings.reviewDepth')} <span className="tabular text-fg-2">{s.reviewDepth}</span>
@@ -201,6 +211,9 @@ export default function SettingsPage() {
             {t('settings.source')}
           </a>
         </p>
+        <button type="button" className="btn btn-primary w-full" onClick={() => navigate('/settings/engines')}>
+          ADD ENGINE
+        </button>
       </div>
     </div>
   )

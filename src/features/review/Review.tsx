@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical, Gear } from '@phosphor-icons/react'
 import { VideoExport, canExportVideo } from './video/VideoExport'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { Board } from '../../board/Board'
@@ -19,14 +19,14 @@ import { playMoveSound, play } from '../../chess/sounds'
 import type { Score } from '../../engine/engine'
 import type { GameRow } from '../../db/db'
 import { useSettings } from '../../settings'
-import { BoardScreenSkeleton, Panel, ProgressBar, Sheet, focusPageHeading, previousIsInApp, toast } from '../../ui/kit'
+import { BoardScreenSkeleton, Panel, ProgressBar, Sheet, Toggle, focusPageHeading, previousIsInApp, toast } from '../../ui/kit'
 import { NotFound } from '../../ui/NotFound'
 import { useBotById } from '../play/useBotById'
 import { OpeningRow, useOpeningAt } from '../openings/OpeningRow'
 import { BotAvatar } from '../play/BotAvatar'
 import { playerName } from '../play/playerName'
 import { localDay } from '../../i18n/format'
-import { put } from '../../db/db'
+import { db, put } from '../../db/db'
 import { saveTextFile } from '../../ui/files'
 import { annotatedPgn } from './pgnExport'
 import { bestLineAt, buildCoachExplanation, explainPly, positionScore, type CoachArrow } from './explain'
@@ -34,6 +34,8 @@ import { playLine } from './rules'
 import { evalBefore } from './retry'
 import { SNAP_BACK_DELAY } from '../puzzles/usePuzzle'
 import { chessSource, type ReviewSource } from './source'
+import { Engine } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
 import { NO_OVERLAY, overlayReducer, overlayView, type OverlayAction } from './overlay'
 import { ReviewActions, Summary } from './Summary'
 import { Coach, coachSentence, describeWhy } from './Coach'
@@ -66,7 +68,7 @@ const NO_RULES = 'no-rules'
  * The stored game and what it is reviewed with: chess and Stockfish, or its variant's rules and
  * Fairy-Stockfish. Null when there is no such game, or none that can be read.
  */
-async function loadReview(id: string): Promise<Loaded | typeof NO_RULES | null> {
+async function loadReview(id: string, engineId: string | null): Promise<Loaded | typeof NO_RULES | null> {
   const game = await getGame(id)
   if (!game) return null
   const variant = variantById(game.variant)
@@ -81,7 +83,16 @@ async function loadReview(id: string): Promise<Loaded | typeof NO_RULES | null> 
     }
   }
   try {
-    return { game, source: variant && rules ? variantSource(game, variant, rules) : chessSource(game.pgn) }
+    if (variant && rules) return { game, source: variantSource(game, variant, rules) }
+    if (engineId) {
+      const custom = await db.customEngines.get(engineId)
+      if (custom) {
+        const worker = customEngineWorker(custom.source)
+        const engine = new Engine(worker.url, custom.name, true)
+        return { game, source: chessSource(game.pgn, engine, custom.id, true, worker.revoke) }
+      }
+    }
+    return { game, source: chessSource(game.pgn) }
   } catch {
     // a PGN chess.js can't read, or a start position the variant's rules don't take, is no game to show
     return null
@@ -96,13 +107,14 @@ export default function Review() {
   const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const reviewEngineId = useSettings((s) => s.reviewEngineId)
 
   useEffect(() => {
     let alive = true
     let source: ReviewSource | undefined
     setLoaded(undefined)
     setFailed(false)
-    loadReview(id).then(
+    loadReview(id, reviewEngineId).then(
       (r) => {
         if (r === NO_RULES) return alive && setFailed(true)
         if (!alive) return r?.source.dispose()
@@ -116,7 +128,7 @@ export default function Review() {
       alive = false
       source?.dispose()
     }
-  }, [id, attempt])
+  }, [id, attempt, reviewEngineId])
 
   if (failed)
     return (
@@ -147,6 +159,8 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
   const coachVoice = useSettings((s) => s.coachVoice)
+  const setSettings = useSettings((s) => s.set)
+  const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const { parsed, rules } = source
   const variant = source.variant?.variant
   const total = parsed.moves.length
@@ -159,6 +173,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // a ?ply past the end of the game lands on its last move
   const [ply, setPly] = useState(() => Math.min(total, Math.max(0, Math.floor(Number(search.get('ply')) || 0))))
   const [moreOpen, setMoreOpen] = useState(false)
+  const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false)
   const headerRef = useRef<HTMLDivElement>(null)
   const keyLabelId = useId()
   const [orientation, setOrientation] = useState<'white' | 'black'>(row.userColor === 'b' ? 'black' : 'white')
@@ -191,7 +206,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
 
   // analyze when missing
   useEffect(() => {
-    if (game.review) return
+    if (game.review && game.review.engineId === (source.engineId ?? null) && game.review.depth === depth) return
     const signal = { cancelled: false }
     setProgress({ done: 0, total: 1, eta: null })
     setEngineFailed(false)
@@ -201,7 +216,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
       setProgress({ done, total, eta: done >= 3 && done < total ? ((performance.now() - t0) / done) * (total - done) : null })
     source
       .analyst(depth)
-      .then((analyst) => analyzeGame(game, parsed, depth, analyst, onProgress, signal))
+      .then((analyst) => analyzeGame(game, parsed, depth, analyst, onProgress, signal, source.engineId ?? null))
       .then(
         (review) => {
           if (review && !signal.cancelled) {
@@ -268,12 +283,19 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     focusPageHeading()
   }
 
-  // why the viewed move was bad; the line after it starts with the opponent's reply
-  const { why, replyLine } = useMemo(() => {
-    // the reasons are read off the position with the rules of chess: a variant's moves get their grade alone
-    if (!review || variant || at === 0) return { why: null, replyLine: undefined }
-    return { why: explainPly(review, parsed.fens, at), replyLine: bestLineAt(review, at) }
-  }, [review, parsed, at, variant])
+  // Prepare every eligible move's explanation before the review is shown. Book moves are deliberately skipped.
+  const preparedCoach = useMemo(() => {
+    if (!review || variant || !moveRatingExplanation) return []
+    return review.moves.map((move, index) => {
+      const ply = index + 1
+      if (move.quality === 'book') return null
+      const why = explainPly(review, parsed.fens, ply)
+      const coach = buildCoachExplanation(move, parsed.fens[ply - 1], positionScore(review, ply - 1), bestLineAt(review, ply))
+      const speech = [coachSentence(move, null, move.san, t), coach?.text].filter(Boolean).join('. ')
+      return { why, coach, speech }
+    })
+  }, [review, parsed.fens, variant, moveRatingExplanation, t])
+  const why = at > 0 ? preparedCoach[at - 1]?.why ?? null : null
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
   useBoardKeys({ ply: at, total, goto: keyGoto, flip })
@@ -341,10 +363,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
   const lastMove = useMemo<[string, string] | null>(() => (lastFrom && lastTo ? [lastFrom, lastTo] : null), [lastFrom, lastTo])
   const score: Score | undefined = current ? current.scoreAfter : review ? positionScore(review, 0) : undefined
 
-  const coachExplanation = useMemo(() => {
-    if (!review || variant || at === 0 || !current) return null
-    return buildCoachExplanation(current, parsed.fens[at - 1], positionScore(review, at - 1), replyLine)
-  }, [review, variant, at, current, parsed.fens, replyLine])
+  const coachExplanation = at > 0 ? preparedCoach[at - 1]?.coach ?? null : null
 
   const pickedUci = pickedLine?.pv[lineStep]
   const [animatedArrows, setAnimatedArrows] = useState<CoachArrow[]>([])
@@ -598,7 +617,15 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
               </button>
             )}
             <button
-              className={`btn btn-ghost btn-icon -mr-2 ${inMoves ? '' : 'ml-auto'}`}
+              className={`btn btn-ghost btn-icon ${inMoves ? '' : 'ml-auto'}`}
+              onClick={() => setReviewSettingsOpen(true)}
+              aria-label="Review settings"
+              title="Review settings"
+            >
+              <Gear size={20} weight="bold" />
+            </button>
+            <button
+              className={`btn btn-ghost btn-icon -mr-2`}
               onClick={flip}
               aria-label={t('common.flip')}
               title={t('common.flip')}
@@ -634,6 +661,7 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
                 move={current}
                 why={why}
                 coach={coachExplanation}
+                preparedSpeech={at > 0 ? preparedCoach[at - 1]?.speech : undefined}
                 retry={retry}
                 variation={!!variation && !retry}
                 onBest={showBest}
@@ -731,6 +759,12 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
             />
           )}
           {/* the summary's other actions, for the moves view */}
+          <Sheet open={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} title="Review settings">
+            <div className="divide-y divide-line px-4">
+              <Toggle checked={moveRatingExplanation} onChange={(v) => setSettings({ moveRatingExplanation: v })} label="Move-rating explanations" />
+              <Toggle checked={coachVoice} onChange={(v) => setSettings({ coachVoice: v })} label="Text-to-speech" />
+            </div>
+          </Sheet>
           <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('review.more')}>
             <ReviewActions
               onExport={() => {

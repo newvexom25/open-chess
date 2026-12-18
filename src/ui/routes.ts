@@ -28,6 +28,7 @@ const Games = lazy(() => import('../features/profile/Games'))
 const Import = lazy(() => import('../features/import/Import'))
 const Profile = lazy(() => import('../features/profile/Profile'))
 const SettingsPage = lazy(() => import('../features/profile/SettingsPage'))
+const CustomEnginesPage = lazy(() => import('../features/profile/CustomEnginesPage'))
 
 /** A fresh player per lesson: going back/forward between lessons must not carry the last one's state. */
 function LessonRoute() {
@@ -76,6 +77,7 @@ export const APP_ROUTES: AppRoute[] = [
   { path: 'import', element: page(Import), title: 'nav.import', skeleton: 'hub', nav: { label: 'nav.import', icon: 'import', rail: 'top', mobile: 'more' } },
   { path: 'profile', element: page(Profile), title: 'nav.profile', skeleton: 'hub', nav: { label: 'nav.profile', icon: 'profile', rail: 'bottom', mobile: 'more' } },
   { path: 'settings', element: page(SettingsPage), title: 'nav.settings', skeleton: 'hub', nav: { label: 'nav.settings', icon: 'settings', rail: 'bottom', mobile: 'more' } },
+  { path: 'settings/engines', element: page(CustomEnginesPage), title: 'nav.settings', section: '/settings', skeleton: 'hub' },
 
   // league rivals are bots whose id starts with "league-" (rivalId in league.ts): their games belong to the League
   {

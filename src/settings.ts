@@ -56,6 +56,14 @@ export interface Settings {
   highContrast: boolean
   haptics: boolean
   reviewDepth: number
+  /** Local custom engine selected for standard-chess full game reviews; null uses built-in Stockfish. */
+  reviewEngineId: string | null
+  /** Show detailed move-rating explanations in game reviews. */
+  moveRatingExplanation: boolean
+  /** Allow a single premove while the opponent is thinking. */
+  premoveEnabled: boolean
+  /** Allow a queue of multiple premoves. */
+  multiplePremoves: boolean
   assist: AssistSettings
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
@@ -89,6 +97,10 @@ export const useSettings = create<Settings>()(
       highContrast: false,
       haptics: true,
       reviewDepth: 14,
+      reviewEngineId: null,
+      moveRatingExplanation: true,
+      premoveEnabled: true,
+      multiplePremoves: true,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
       lichessToken: '',
       set: (patch) => set(patch),
@@ -120,7 +132,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
   for (const [k, v] of Object.entries(raw)) {
     const key = k as keyof Settings
     const now = current[key]
-    if (key === 'set' || key === 'lichessToken' || !(key in current) || typeof v !== typeof now) continue
+    if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too

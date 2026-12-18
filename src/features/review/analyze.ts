@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { sharedEngine } from '../../engine/engine'
+import { sharedEngine, type Engine } from '../../engine/engine'
 import { getCachedEval, isCut, putCachedEval, reviewSearchOptions, toPositionEval } from './positionEval'
 import { classifyMoves, gameAccuracy, repetitionDraws, terminalScore, winPercent, type GradeRules, type PositionEval } from './classify'
 import { bookChecker } from '../../chess/openings'
@@ -53,8 +53,8 @@ export interface Analyst {
 }
 
 /** Stockfish over a chess game, sharing its searches with the feedback given during the game. */
-export async function chessAnalyst(parsed: ParsedGame, depth: number): Promise<Analyst> {
-  const engine = sharedEngine()
+export async function chessAnalyst(parsed: ParsedGame, depth: number, selectedEngine: Engine = sharedEngine(), engineId: string | null = null): Promise<Analyst> {
+  const engine = selectedEngine
   await engine.newGame()
   const isBook = await bookChecker()
   const total = parsed.fens.length
@@ -71,7 +71,8 @@ export async function chessAnalyst(parsed: ParsedGame, depth: number): Promise<A
       // the moves so far let the engine see a repetition coming
       const history = { startFen: parsed.startFen, moves: ucis.slice(0, i) }
       // searched already, e.g. for the feedback during the game: the same numbers give the same labels
-      const cached = getCachedEval(depth, fen, history)
+      const cacheScope = engineId ? `custom:${engineId}|` : ''
+      const cached = getCachedEval(depth, fen, history, cacheScope)
       if (cached) return cached
       const run = () => engine.search(fen, reviewSearchOptions(depth, history))
       let r = await run()
@@ -84,7 +85,7 @@ export async function chessAnalyst(parsed: ParsedGame, depth: number): Promise<A
       if (signal?.cancelled) return null
       // short PVs are all the review keeps, and they keep the resume save small
       const pos = toPositionEval(fen, r)
-      if (!isCut(r)) putCachedEval(depth, pos, history)
+      if (!isCut(r)) putCachedEval(depth, pos, history, cacheScope)
       return pos
     },
   }
@@ -98,13 +99,14 @@ export async function analyzeGame(
   analyst: Analyst,
   onProgress: (done: number, total: number) => void,
   signal?: Signal,
+  engineId: string | null = null,
 ): Promise<GameRow['review'] | null> {
   // resume where an interrupted review of this game stopped
-  const positions: PositionEval[] = loadPartial(game.id, depth, game.pgn, parsed.fens)
+  const positions: PositionEval[] = loadPartial(game.id, depth, game.pgn, parsed.fens, undefined, engineId)
   const total = parsed.fens.length
   if (positions.length) onProgress(positions.length, total)
   const stop = () => {
-    savePartial(game.id, depth, game.pgn, positions)
+    savePartial(game.id, depth, game.pgn, positions, undefined, engineId)
     return null
   }
   for (let i = positions.length; i < total; i++) {
@@ -120,7 +122,7 @@ export async function analyzeGame(
   const curve = positions.map((p) => winPercent(p.score))
   // short PVs are all the lines panel shows, and keep the synced row small
   const lines = positions.map((p) => p.lines)
-  const review = { depth, accuracy: gameAccuracy(curve, fenTurn(parsed.startFen)), moves, curve, lines }
+  const review = { depth, engineId, accuracy: gameAccuracy(curve, fenTurn(parsed.startFen)), moves, curve, lines }
   await put<GameRow>('games', { ...game, review })
   clearPartial(game.id)
   return review

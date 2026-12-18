@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'com.openchess.app',
-  appName: 'Open Chess',
+  appId: 'com.openchess.app.test',
+  appName: 'Open Chess Test',
   webDir: 'dist',
   backgroundColor: '#302e2b',
   plugins: {

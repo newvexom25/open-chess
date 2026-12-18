@@ -1,4 +1,4 @@
-import { sharedEngine, type Score } from '../../engine/engine'
+import { sharedEngine, type Engine, type Score } from '../../engine/engine'
 import { gameRetryScore } from './retry'
 import type { Variant } from '../variants/catalog'
 import type { Rules } from '../variants/rules'
@@ -12,6 +12,8 @@ import { CHESS_REVIEW, type ReviewRules } from './rules'
  */
 export interface ReviewSource {
   parsed: ParsedGame
+  /** Custom engine id for standard-chess reviews; null selects the built-in engine. */
+  engineId?: string | null
   rules: ReviewRules
   /** a variant game: what its own board needs */
   variant?: { variant: Variant; rules: Rules }
@@ -29,14 +31,15 @@ export interface ReviewSource {
 }
 
 /** A standard game from its PGN, on the Stockfish the whole app shares. */
-export function chessSource(pgn: string): ReviewSource {
+export function chessSource(pgn: string, selectedEngine: Engine = sharedEngine(), engineId: string | null = null, disposeEngine = false, cleanup?: () => void): ReviewSource {
   const parsed = parseGame(pgn)
   return {
     parsed,
+    engineId,
     rules: CHESS_REVIEW,
-    analyst: (depth) => chessAnalyst(parsed, depth),
-    retryScore: (ply, uci, fenAfter) => gameRetryScore(parsed, ply, uci, fenAfter),
-    stop: () => sharedEngine().stop(),
-    dispose: () => {},
+    analyst: (depth) => chessAnalyst(parsed, depth, selectedEngine, engineId),
+    retryScore: (ply, uci, fenAfter) => gameRetryScore(parsed, ply, uci, fenAfter, selectedEngine),
+    stop: () => selectedEngine.stop(),
+    dispose: () => { if (disposeEngine) selectedEngine.destroy(); cleanup?.() },
   }
 }

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Chess, type Square } from 'chess.js'
-import { ArrowCounterClockwise, Flag, Handshake, SlidersHorizontal, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Flag, Gear, Handshake, SlidersHorizontal, X } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { useBoardKeys } from '../../board/useBoardKeys'
 import { BoardLayout } from '../../board/BoardLayout'
@@ -30,7 +30,7 @@ import { GameAnnouncer } from '../../board/GameAnnouncer'
 import { saveGame } from '../../db/games'
 import { clearLiveGame, loadLiveGame } from './liveGame'
 import { winPercent } from '../review/classify'
-import { BoardScreenSkeleton, ConfirmSheet, Sheet, toast } from '../../ui/kit'
+import { BoardScreenSkeleton, ConfirmSheet, Sheet, Toggle, toast } from '../../ui/kit'
 import { useSettings } from '../../settings'
 import { useAssist } from './useAssist'
 import { AssistToggles } from './AssistToggles'
@@ -95,6 +95,10 @@ function PlayBotGame({ bot }: { bot: Bot }) {
   const league = useLeagueGame(bot, tcParam)
   const { rated, assist } = league
   const lang = useSettings((s) => s.lang)
+  const premoveEnabled = useSettings((s) => s.premoveEnabled)
+  const multiplePremoves = useSettings((s) => s.multiplePremoves)
+  const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
+  const setSettings = useSettings((s) => s.set)
   const name = botName(bot, lang)
   const customWorker = useMemo(() => bot.customEngineSource ? customEngineWorker(bot.customEngineSource) : null, [bot.customEngineSource])
   const botEngine = useMemo(() => customWorker ? new Engine(customWorker.url, bot.name, true) : null, [customWorker, bot.name])
@@ -131,6 +135,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
   const [hint, setHint] = useState<DrawShape[]>([])
   const [confirmResign, setConfirmResign] = useState(false)
   const [assistOpen, setAssistOpen] = useState(false)
+  const [gameSettingsOpen, setGameSettingsOpen] = useState(false)
   const botChat = useBotChat(bot, lang)
   const { chat, say } = botChat
   // aborted games aren't saved, not even as a game in progress
@@ -273,7 +278,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       const botClock = clock.enabled ? { left: clock.left(turn), inc: tc.inc * 1000, base: tc.base * 1000 } : undefined
       const history = { startFen: game.startFen, moves: game.moves }
       if (bot.clone) return cloneMove(bot.clone, sharedEngine(), liveFen, history, botClock)
-      if (!challenge.kind) return botMove(bot, sharedEngine(), liveFen, history, botClock)
+      if (!challenge.kind) return botMove(bot, engineForBot, liveFen, history, botClock)
       // count the user's move first (rating it when the rules need it), then play by the new state
       const state = await challenge.catchUp(sharedEngine(), history, userColor, announce, alive, botClock)
       return state && challengeMove(challenge.kind, sharedEngine(), liveFen, state, history, botClock)
@@ -491,7 +496,8 @@ function PlayBotGame({ bot }: { bot: Bot }) {
             onMove={onUserMove}
             shapes={shapes}
             badge={badge}
-            premoves
+            premoves={premoveEnabled}
+            multiplePremoves={multiplePremoves}
             outcome={end && game.atLive ? end : null}
           />
         }
@@ -503,11 +509,16 @@ function PlayBotGame({ bot }: { bot: Bot }) {
                 bot={bot}
                 mood={mood}
                 aside={
-                  !rated && (
-                    <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setAssistOpen(true)} aria-label={t('play.assist')} title={t('play.assist')}>
-                      <SlidersHorizontal size={20} weight="bold" />
+                  <>
+                    {!rated && (
+                      <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setAssistOpen(true)} aria-label={t('play.assist')} title={t('play.assist')}>
+                        <SlidersHorizontal size={20} weight="bold" />
+                      </button>
+                    )}
+                    <button className="btn btn-ghost btn-icon -mr-1 shrink-0" onClick={() => setGameSettingsOpen(true)} aria-label="Game settings" title="Game settings">
+                      <Gear size={20} weight="bold" />
                     </button>
-                  )
+                  </>
                 }
               >
                 <BotTitle name={name} elo={challenge.elo} dynamic={!!rules?.dynamic} />
@@ -587,6 +598,13 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       )}
       <Sheet open={assistOpen} onClose={() => setAssistOpen(false)} title={t('play.assist')}>
         <AssistToggles />
+      </Sheet>
+      <Sheet open={gameSettingsOpen} onClose={() => setGameSettingsOpen(false)} title="Game settings">
+        <div className="divide-y divide-line px-4">
+          <Toggle checked={moveRatingExplanation} onChange={(v) => setSettings({ moveRatingExplanation: v })} label="Move-rating explanations" />
+          <Toggle checked={premoveEnabled} onChange={(v) => setSettings({ premoveEnabled: v })} label="Premove" />
+          {premoveEnabled && <Toggle checked={multiplePremoves} onChange={(v) => setSettings({ multiplePremoves: v })} label="Multiple premoves" />}
+        </div>
       </Sheet>
       <ConfirmSheet
         open={confirmResign}
