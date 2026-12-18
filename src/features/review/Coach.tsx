@@ -49,14 +49,15 @@ export function Coach({
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
   const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
   const naturalSpokenLine = speakableChessText(spokenLine)
+  const movePly = move?.ply
 
   useEffect(() => {
-    if (!move || !speechEnabled) {
+    if (movePly === undefined || !speechEnabled) {
       stopCoachSpeech()
       return
     }
     return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId)
-  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, speechVoiceId, i18n.language])
+  }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, i18n.language])
 
   if (!move)
     return (
