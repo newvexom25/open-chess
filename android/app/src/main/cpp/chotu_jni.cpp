@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cmath>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <string>
