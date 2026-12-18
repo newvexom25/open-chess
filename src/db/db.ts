@@ -39,6 +39,8 @@ export interface GameRow extends SyncRow {
   startFen?: string
   review?: {
     depth: number
+    /** Engine id used to produce this review; null means the built-in engine. */
+    engineId?: string | null
     accuracy: { white: number; black: number }
     moves: MoveReview[]
     /** win% (White POV) per position */
