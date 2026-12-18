@@ -10,6 +10,7 @@ import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
 import { useSettings } from '../../settings'
 import { speakCoachText, stopCoachSpeech } from '../../nativeTts'
+import { speakableChessText } from './speech'
 
 /** The viewed move: its quality, why, and the best move or a retry. */
 export function Coach({
@@ -41,19 +42,21 @@ export function Coach({
 }) {
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
+  const speechVoice = useSettings((s) => s.coachVoiceId)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
   const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
+  const naturalSpokenLine = speakableChessText(spokenLine)
 
   useEffect(() => {
     if (!move || !speechEnabled) {
       stopCoachSpeech()
       return
     }
-    return speakCoachText(spokenLine, i18n.language)
-  }, [move?.ply, retry, spokenLine, speechEnabled, i18n.language])
+    return speakCoachText(naturalSpokenLine, i18n.language, speechVoice)
+  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, speechVoice, i18n.language])
 
   if (!move)
     return (
@@ -90,7 +93,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label="Speak explanation"
             title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(spokenLine, i18n.language) }}
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language, speechVoice) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
