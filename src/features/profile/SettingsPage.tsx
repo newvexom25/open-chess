@@ -19,10 +19,6 @@ const COACH_VOICES = [
   { id: 1, name: 'Bella', detail: 'Female · warm and expressive' },
   { id: 2, name: 'Bruno', detail: 'Male · deep and steady' },
   { id: 3, name: 'Luna', detail: 'Female · calm and smooth' },
-  { id: 4, name: 'Hugo', detail: 'Male · authoritative' },
-  { id: 5, name: 'Rosie', detail: 'Female · bright and friendly' },
-  { id: 6, name: 'Leo', detail: 'Male · relaxed and natural' },
-  { id: 7, name: 'Kiki', detail: 'Female · lively and energetic' },
 ] as const
 
 export default function SettingsPage() {
@@ -161,7 +157,7 @@ export default function SettingsPage() {
               >
                 Preview selected voice
               </button>
-              <p className="text-xs text-fg-3">Eight offline English voices are included. The first Android build downloads and packages the voice model.</p>
+              <p className="text-xs text-fg-3">Four offline English voices are included. The first Android build downloads and packages the voice model.</p>
             </div>
           )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
