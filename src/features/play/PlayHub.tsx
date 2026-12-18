@@ -66,6 +66,13 @@ export default function PlayHub() {
   const [tab, setTab] = useUrlState<PlayTab>('tab', 'bots', PLAY_TABS)
   const cloneRows = useLiveQuery(() => db.clones.orderBy('createdAt').reverse().toArray(), [])
   const cloneBots = useMemo(() => (cloneRows ?? []).map((c) => cloneBot(c, t('clone.bio', { name: c.name, count: c.games }))), [cloneRows, t])
+  // Custom engines are also selectable opponents. Keep the selected preview in sync with the
+  // same IndexedDB rows that populate BotGrid; otherwise the UI silently falls back to Iván.
+  const customEngineRows = useLiveQuery(() => db.customEngines.toArray(), [])
+  const customEngineBots = useMemo(
+    () => (customEngineRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((b): b is Bot => !!b),
+    [customEngineRows],
+  )
   // the last bot, colour and clock come back on the next visit; each tab keeps its own pick
   const [memory] = useState(readPlaySetup)
   // a game that ends with "New game" or "Abort" comes back here with its bot and clock in the URL
@@ -77,8 +84,8 @@ export default function PlayHub() {
     if (tab === 'challenges') return CHALLENGE_BOTS.find((b) => b.id === picks.challenges) ?? CHALLENGE_BOTS[0]
     // clones load after the first render: the first one stands in until then
     if (tab === 'clones') return cloneBots.find((b) => b.id === picks.clones) ?? cloneBots[0] ?? DEFAULT_BOT
-    return STANDARD_BOTS.find((b) => b.id === picks.bots) ?? DEFAULT_BOT
-  }, [tab, picks, cloneBots])
+    return STANDARD_BOTS.find((b) => b.id === picks.bots) ?? customEngineBots.find((b) => b.id === picks.bots) ?? DEFAULT_BOT
+  }, [tab, picks, cloneBots, customEngineBots])
   const select = (bot: Bot) => {
     const next = { ...picks, [tab]: bot.id }
     setPicks(next)
@@ -293,7 +300,7 @@ export default function PlayHub() {
           <button
             className={`btn btn-lg w-full ${hasSaved ? '' : 'btn-primary'}`}
             onClick={start}
-            disabled={tab === 'clones' && !selected.clone}
+            disabled={(tab === 'clones' && !selected.clone) || (tab === 'bots' && picks.bots.startsWith('custom-') && !customEngineRows)}
           >
             {t('play.play')}
           </button>
