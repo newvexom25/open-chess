@@ -1,6 +1,5 @@
 import createEphone from 'ephone'
-// The runtime exports this English pack; its declaration file omits named packs.
-// @ts-expect-error This is a documented runtime export from ephone 1.0.2.
+// Load only the English phoneme pack so other eSpeak languages are not bundled.
 import { en_all } from 'ephone'
 
 type Ephone = {
