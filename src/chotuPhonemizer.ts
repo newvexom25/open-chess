@@ -7,6 +7,11 @@ type EphonePackage = {
   en_all: unknown
 }
 
+export const CHOTU_VOICE_IDS = [
+  'af_heart', 'af_bella', 'af_nicole', 'am_adam',
+  'am_fenrir', 'am_michael', 'bf_emma', 'bm_lewis',
+] as const
+
 let ephonePromise: Promise<Ephone> | undefined
 
 async function getEphone(): Promise<Ephone> {
