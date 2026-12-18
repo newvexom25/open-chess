@@ -10,7 +10,7 @@ describe('speakableSan', () => {
     expect(speakableSan('Nbd2')).toBe('a knight move from file B to square D 2')
   })
   it('speaks castling, promotion, check and mate', () => {
-    expect(speakableSan('O-O')).toBe('Castle kingside')
+    expect(speakableSan('O-O')).toBe('castling kingside')
     expect(speakableSan('exd8=Q+')).toBe('a pawn capture from file E on square D 8, promoting to a queen, giving check')
     expect(speakableSan('Qh7#')).toBe('a queen move to square H 7, delivering checkmate')
   })
