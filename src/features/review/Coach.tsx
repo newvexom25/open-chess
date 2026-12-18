@@ -108,7 +108,9 @@ export function Coach({
       </div>
     )
 
-  const offerBest = !!move.bestSan && !isBestLike(move.quality)
+  // Keep both escape routes visible throughout a retry, including the brief wrong-answer snap-back.
+  // A retry is an active training state, so the best-move action must not disappear mid-attempt.
+  const offerBest = !!move.bestSan && (!isBestLike(move.quality) || !!retry)
   return (
     // keyed by the move alone: the buttons below outlive the phases of a retry, focus included
     <div key={move.ply} className="enter border-b border-line p-4">
