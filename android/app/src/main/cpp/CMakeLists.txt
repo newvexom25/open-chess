@@ -29,6 +29,12 @@ set(ENGINE_ENABLE_WEBGPU OFF CACHE BOOL "" FORCE)
 set(ENGINE_ENABLE_SYCL OFF CACHE BOOL "" FORCE)
 set(ENGINE_ENABLE_METAL OFF CACHE BOOL "" FORCE)
 set(ENGINE_ENABLE_NEON OFF CACHE BOOL "" FORCE)
+
+# ARM64 Android guarantees Advanced SIMD; enable the runtime kernels there.
+# Keep 32-bit ARM portable because NEON is not guaranteed on every armeabi-v7a device.
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+  set(ENGINE_ENABLE_NEON ON CACHE BOOL "" FORCE)
+endif()
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
