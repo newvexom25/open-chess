@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 interface NativeTtsPlugin {
-  speak(options: { text: string; lang: string }): Promise<void>
+  speak(options: { text: string; lang: string; voiceId: number }): Promise<void>
   stop(): Promise<void>
   addListener(
     eventName: 'progress',
@@ -58,7 +58,7 @@ export function stopCoachSpeech(): void {
 }
 
 /** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
-export function speakCoachText(rawText: string, lang: string): () => void {
+export function speakCoachText(rawText: string, lang: string, voiceId = 0): () => void {
   const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
@@ -73,7 +73,7 @@ export function speakCoachText(rawText: string, lang: string): () => void {
         if (activeListener === handle) activeListener = undefined
         return
       }
-      void NativeTts.speak({ text, lang: lang || 'en' }).catch(() => {
+      void NativeTts.speak({ text, lang: lang || 'en', voiceId }).catch(() => {
         if (active) speakInBrowser(text, lang)
       })
     })
