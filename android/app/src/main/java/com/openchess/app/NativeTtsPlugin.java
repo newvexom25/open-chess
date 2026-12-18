@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Offline Chotu-TTS bridge. Android's built-in TextToSpeech is never used. */
 @CapacitorPlugin(name = "NativeTts")
@@ -52,7 +53,8 @@ public class NativeTtsPlugin extends Plugin {
         try {
             System.loadLibrary("openchess_chotu");
             nativeAvailable = true;
-        } catch (UnsatisfiedLinkError error) {
+        } catch (LinkageError error) {
+            // A missing or incompatible ABI/runtime must disable voice, not crash app startup.
             nativeAvailable = false;
         }
     }
@@ -258,27 +260,31 @@ public class NativeTtsPlugin extends Plugin {
         final String[] phonemes = chunks.toArray(new String[0]);
         final long token = beginCall(call);
         emitProgress(0.0);
-        speechExecutor.execute(() -> {
-            try {
-                if (!isCurrent(token)) return;
-                ensureInitialized();
-                if (!isCurrent(token)) return;
-                short[] pcm = nativeSpeak(phonemes, voiceId);
-                if (pcm == null) {
-                    if (isCurrent(token)) {
-                        String detail = nativeLastError();
-                        finishCall(token, detail == null || detail.isEmpty()
-                            ? "Chotu could not synthesize this explanation" : detail);
+        try {
+            speechExecutor.execute(() -> {
+                try {
+                    if (!isCurrent(token)) return;
+                    ensureInitialized();
+                    if (!isCurrent(token)) return;
+                    short[] pcm = nativeSpeak(phonemes, voiceId);
+                    if (pcm == null) {
+                        if (isCurrent(token)) {
+                            String detail = nativeLastError();
+                            finishCall(token, detail == null || detail.isEmpty()
+                                ? "Chotu could not synthesize this explanation" : detail);
+                        }
+                        return;
                     }
-                    return;
+                    if (isCurrent(token)) playPcm(pcm, token);
+                    finishCall(token, null);
+                } catch (Exception | LinkageError error) {
+                    finishCall(token, error.getMessage() == null
+                        ? "Chotu voice playback failed" : error.getMessage());
                 }
-                if (isCurrent(token)) playPcm(pcm, token);
-                finishCall(token, null);
-            } catch (Exception | UnsatisfiedLinkError error) {
-                finishCall(token, error.getMessage() == null
-                    ? "Chotu voice playback failed" : error.getMessage());
-            }
-        });
+            });
+        } catch (RejectedExecutionException error) {
+            finishCall(token, "Chotu voice engine is closing");
+        }
     }
 
     @PluginMethod
@@ -313,11 +319,15 @@ public class NativeTtsPlugin extends Plugin {
         stopPlayback();
         if (previous != null) previous.resolve();
         if (speechExecutor != null) {
-            speechExecutor.execute(() -> {
-                if (nativeAvailable) {
-                    try { nativeRelease(); } catch (RuntimeException | UnsatisfiedLinkError ignored) { }
-                }
-            });
+            try {
+                speechExecutor.execute(() -> {
+                    if (nativeAvailable) {
+                        try { nativeRelease(); } catch (RuntimeException | LinkageError ignored) { }
+                    }
+                });
+            } catch (RejectedExecutionException ignored) {
+                // The executor is already stopping; native resources die with the process.
+            }
             speechExecutor.shutdown();
         }
         super.handleOnDestroy();
