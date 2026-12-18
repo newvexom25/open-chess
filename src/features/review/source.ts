@@ -37,7 +37,7 @@ export function chessSource(pgn: string, selectedEngine: Engine = sharedEngine()
     parsed,
     engineId,
     rules: CHESS_REVIEW,
-    analyst: (depth) => chessAnalyst(parsed, depth, selectedEngine),
+    analyst: (depth) => chessAnalyst(parsed, depth, selectedEngine, engineId),
     retryScore: (ply, uci, fenAfter) => gameRetryScore(parsed, ply, uci, fenAfter, selectedEngine),
     stop: () => selectedEngine.stop(),
     dispose: () => { if (disposeEngine) selectedEngine.destroy(); cleanup?.() },
