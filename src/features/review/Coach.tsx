@@ -42,6 +42,7 @@ export function Coach({
 }) {
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
+  const speechVoiceId = useSettings((s) => s.coachVoiceId)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
@@ -54,8 +55,8 @@ export function Coach({
       stopCoachSpeech()
       return
     }
-    return speakCoachText(naturalSpokenLine, i18n.language)
-  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, i18n.language])
+    return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId)
+  }, [move?.ply, retry, naturalSpokenLine, speechEnabled, speechVoiceId, i18n.language])
 
   if (!move)
     return (
@@ -92,7 +93,7 @@ export function Coach({
             aria-pressed={speechEnabled}
             aria-label="Speak explanation"
             title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language) }}
+            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); else speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId) }}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>
