@@ -3,6 +3,11 @@
  * (variants/fairyEngine.ts) have in common. Once the worker crashes, fails to load or is
  * terminated, everything waiting on it rejects and every later wait rejects at once.
  */
+/** UCI engines may legally pad output lines with whitespace; normalize before matching protocol tokens. */
+export function normalizeUciLine(data: unknown): string {
+  return (typeof data === 'string' ? data : String(data)).trim()
+}
+
 export class UciWorker {
   private worker: Worker
   private listeners = new Set<(line: string) => void>()
@@ -21,7 +26,7 @@ export class UciWorker {
   ) {
     this.worker = new Worker(url)
     this.worker.onmessage = (e: MessageEvent) => {
-      const line = typeof e.data === 'string' ? e.data : String(e.data)
+      const line = normalizeUciLine(e.data)
       for (const l of this.listeners) l(line)
     }
     this.worker.onerror = (e: ErrorEvent) => {
