@@ -74,7 +74,7 @@ dependencies {
 
 
 def chotuModelFile = file("$projectDir/src/main/assets/models/chotu-tts-v0.3-f32.gguf")
-def chotuModelUrl = "https://huggingface.co/remixerdec/Chotu-TTS-v0.3-GGUF/resolve/main/chotu-tts-v0.3-f32.gguf?download=true"
+def chotuModelUrl = "https://huggingface.co/estebanstifli/Chotu-TTS-v0.3-GGUF/resolve/4bac501eaae9134ea196d81b868121ca2e665a93/chotu-tts-v0.3-f32.gguf?download=true"
 def chotuModelSha256 = "0d99610252c3f4a46e4ca758e3d87ed17ff2f0ae69a767a7d52b11e7c10ca317"
 
 tasks.register("downloadChotuModel") {
