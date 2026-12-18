@@ -1,4 +1,4 @@
-import { sharedEngine, type Score } from '../../engine/engine'
+import { sharedEngine, type Engine, type Score } from '../../engine/engine'
 import type { ParsedGame } from './analyze'
 import { repetitionDraws, terminalScore, type PositionEval } from './classify'
 import { positionScore, type StoredReview } from './explain'
@@ -24,11 +24,11 @@ export function evalBefore(review: StoredReview, fens: readonly string[], ply: n
  * The score, from White's side, of the standard position a retried move led to. Rejects when the engine
  * gave no verdict: it failed, or a newer search took it.
  */
-export async function chessRetryScore(fenAfter: string, history?: { startFen: string; moves: string[] }): Promise<Score> {
+export async function chessRetryScore(fenAfter: string, history?: { startFen: string; moves: string[] }, engine: Engine = sharedEngine()): Promise<Score> {
   // a mating or stalemating move ends the game, so the engine has no lines to score it
   const over = terminalScore(fenAfter)
   if (over) return over
-  const r = await sharedEngine().search(fenAfter, { depth: RETRY_DEPTH, history })
+  const r = await engine.search(fenAfter, { depth: RETRY_DEPTH, history })
   const line = r.lines[0]
   // a search cut short by another one is no verdict, unless it already found a forced mate
   if (!line || (r.stopped && line.score.mate === undefined)) throw new Error('retry: no verdict')
@@ -39,9 +39,9 @@ export async function chessRetryScore(fenAfter: string, history?: { startFen: st
  * The score, from White's side, after `uci` is played instead of move `ply` of a standard game (`fenAfter`
  * is where it leads): the game so far counts, so a third repetition is the draw it would be on the board.
  */
-export function gameRetryScore(game: Pick<ParsedGame, 'startFen' | 'fens' | 'moves'>, ply: number, uci: string, fenAfter: string): Promise<Score> {
+export function gameRetryScore(game: Pick<ParsedGame, 'startFen' | 'fens' | 'moves'>, ply: number, uci: string, fenAfter: string, engine: Engine = sharedEngine()): Promise<Score> {
   // a repetition is a draw the position alone does not show
   if (!terminalScore(fenAfter) && repetitionDraws([...game.fens.slice(0, ply), fenAfter])[ply]) return Promise.resolve({ cp: 0 })
   const moves = [...game.moves.slice(0, ply - 1).map((m) => m.uci), uci]
-  return chessRetryScore(fenAfter, { startFen: game.startFen, moves })
+  return chessRetryScore(fenAfter, { startFen: game.startFen, moves }, engine)
 }
