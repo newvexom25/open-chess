@@ -8,10 +8,22 @@ import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } 
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
 import { db } from '../../db/db'
+import { speakCoachText } from '../../nativeTts'
 
 const KNIGHTS = import.meta.glob('../../assets/pieces/*/wN.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const KINGS = import.meta.glob('../../assets/pieces/*/bK.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const pieceUrl = (all: Record<string, string>, set: string) => Object.entries(all).find(([k]) => k.includes(`/${set}/`))?.[1]
+
+const COACH_VOICES = [
+  { id: 0, name: 'Jasper', detail: 'Male · clear and conversational' },
+  { id: 1, name: 'Bella', detail: 'Female · warm and expressive' },
+  { id: 2, name: 'Bruno', detail: 'Male · deep and steady' },
+  { id: 3, name: 'Luna', detail: 'Female · calm and smooth' },
+  { id: 4, name: 'Hugo', detail: 'Male · authoritative' },
+  { id: 5, name: 'Rosie', detail: 'Female · bright and friendly' },
+  { id: 6, name: 'Leo', detail: 'Male · relaxed and natural' },
+  { id: 7, name: 'Kiki', detail: 'Female · lively and energetic' },
+] as const
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -129,7 +141,29 @@ export default function SettingsPage() {
             </div>
           )}
           <Toggle checked={s.coachVoice} onChange={(v) => s.set({ coachVoice: v })} label={t('settings.coachVoice')} />
-          <p className="py-2 text-xs text-fg-3">The selected Android TTS engine controls the current voice. Kitten Nano contains multiple speakers, but its Android TTS service exposes only one configured speaker to other apps. Multiple in-app voices require a direct model integration.</p>
+          {s.coachVoice && (
+            <div className="grid gap-2 py-3">
+              <label htmlFor="coach-voice" className="text-sm font-bold text-fg-3">Coach voice</label>
+              <select
+                id="coach-voice"
+                className="field w-full"
+                value={s.coachVoiceId}
+                onChange={(e) => s.set({ coachVoiceId: Number(e.target.value) })}
+              >
+                {COACH_VOICES.map((voice) => (
+                  <option key={voice.id} value={voice.id}>{voice.name} — {voice.detail}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => speakCoachText('Hello! I will explain your chess moves clearly, one idea at a time.', s.lang, s.coachVoiceId)}
+              >
+                Preview selected voice
+              </button>
+              <p className="text-xs text-fg-3">Eight offline English voices are included. The first Android build downloads and packages the voice model.</p>
+            </div>
+          )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
           <Toggle checked={s.coords} onChange={(v) => s.set({ coords: v })} label={t('settings.coords')} />
           <Toggle checked={s.showDests} onChange={(v) => s.set({ showDests: v })} label={t('settings.showDests')} />
