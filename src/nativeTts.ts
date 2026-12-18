@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 interface NativeTtsPlugin {
-  speak(options: { text: string; lang: string; voiceName?: string }): Promise<void>
+  speak(options: { text: string; lang: string }): Promise<void>
   stop(): Promise<void>
   addListener(
     eventName: 'progress',
@@ -18,7 +18,7 @@ function reportProgress(progress: number) {
   }
 }
 
-function speakInBrowser(text: string, lang: string, voiceName?: string): () => void {
+function speakInBrowser(text: string, lang: string): () => void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => undefined
   try {
     window.speechSynthesis.cancel()
@@ -27,8 +27,7 @@ function speakInBrowser(text: string, lang: string, voiceName?: string): () => v
     utterance.rate = 1
     const language = (lang || 'en').toLowerCase()
     const voices = window.speechSynthesis.getVoices()
-    const preferredVoice = voiceName ? voices.find((v) => v.name.toLowerCase().includes(voiceName.toLowerCase())) : undefined
-    const voice = preferredVoice ?? voices.find((v) => v.lang.toLowerCase() === language)
+    const voice = voices.find((v) => v.lang.toLowerCase() === language)
       ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
     if (voice) utterance.voice = voice
     utterance.onstart = () => reportProgress(0)
@@ -59,11 +58,11 @@ export function stopCoachSpeech(): void {
 }
 
 /** Speak with Android's selected system TTS engine, falling back to browser speech on web. */
-export function speakCoachText(rawText: string, lang: string, voiceName?: string): () => void {
+export function speakCoachText(rawText: string, lang: string): () => void {
   const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
-  if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang, voiceName)
+  if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
 
   let active = true
   void NativeTts.addListener('progress', ({ progress }) => reportProgress(progress))
@@ -74,7 +73,7 @@ export function speakCoachText(rawText: string, lang: string, voiceName?: string
         if (activeListener === handle) activeListener = undefined
         return
       }
-      void NativeTts.speak({ text, lang: lang || 'en', voiceName }).catch(() => {
+      void NativeTts.speak({ text, lang: lang || 'en' }).catch(() => {
         if (active) speakInBrowser(text, lang, voiceName)
       })
     })
