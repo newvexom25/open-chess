@@ -47,11 +47,13 @@ function SharedGame() {
 
 export function App() {
   const theme = useResolvedTheme()
+  const skin = useSettings((s) => s.skin)
+  const displayTheme = skin === 'premium-white' ? 'light' : skin === 'premium' ? 'dark' : theme
   const board = useSettings((s) => s.board)
   const lang = useSettings((s) => s.lang)
   const pieces = useSettings((s) => s.pieces)
   const highContrast = useSettings((s) => s.highContrast)
-  useEffect(() => applyDocumentSettings({ theme, board, lang, pieces, highContrast }), [theme, board, lang, pieces, highContrast])
+  useEffect(() => applyDocumentSettings({ theme: displayTheme, skin, board, lang, pieces, highContrast }), [displayTheme, skin, board, lang, pieces, highContrast])
   useEffect(() => startSync(), [])
   useEffect(() => requestPersistentStorage(), [])
   const soundSet = useSettings((s) => s.soundSet)
@@ -68,11 +70,11 @@ export function App() {
   }, [soundSet])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-    void StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light })
+    void StatusBar.setStyle({ style: displayTheme === 'dark' ? Style.Dark : Style.Light })
     // the rail colour of the theme from styles.css; applyDocumentSettings above has already set data-theme
     const rail = getComputedStyle(document.documentElement).getPropertyValue('--bg-rail').trim()
     if (rail) void StatusBar.setBackgroundColor({ color: rail }).catch(() => {})
-  }, [theme])
+  }, [displayTheme])
 
   return (
     <HashRouter>
