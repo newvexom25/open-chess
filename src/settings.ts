@@ -69,6 +69,10 @@ export interface Settings {
   /** Allow a queue of multiple premoves. */
   multiplePremoves: boolean
   assist: AssistSettings
+  /** Optional display name shown in the player's profile. */
+  profileName: string
+  /** Public chess.com username used to fetch online rating progress. */
+  chessComUsername: string
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
@@ -108,6 +112,8 @@ export const useSettings = create<Settings>()(
       premoveEnabled: true,
       multiplePremoves: true,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
+      profileName: '',
+      chessComUsername: '',
       lichessToken: '',
       set: (patch) => set(patch),
     }),
