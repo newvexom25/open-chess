@@ -89,7 +89,7 @@ export function CustomEngineManager() {
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add an engine">
         <div className="grid gap-3">
-          <p className="text-sm text-fg-3">Install a browser-compatible, single-file JavaScript UCI Worker. Native binaries and multi-file JS/WASM bundles are not supported. Imported code runs locally; only install scripts you trust.</p>
+          <p className="text-sm text-fg-3">UCI is the common protocol supported by a wide range of chess engines. OpenChess can run a browser-compatible, self-contained JavaScript UCI Worker, including a single-file build that embeds its WebAssembly code. Native .exe/.so binaries, multi-file packages and XBoard/CECP engines need a separate adapter and are not directly supported yet. Imported code runs locally; only install scripts you trust.</p>
           <label className="grid gap-1 text-sm font-semibold">Engine name<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" /></label>
           <label className="grid gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
           <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
