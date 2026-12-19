@@ -49,6 +49,7 @@ export function Coach({
   const speechVoiceId = useSettings((s) => s.coachVoiceId)
   const speechSpeed = useSettings((s) => s.coachSpeed)
   const speechPreload = useSettings((s) => s.coachPreload)
+  const speechPreloadAll = useSettings((s) => s.coachPreloadAll)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
@@ -66,9 +67,9 @@ export function Coach({
   }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, speechSpeed, i18n.language])
 
   useEffect(() => {
-    if (!speechEnabled || !speechPreload || !nextSpeech) return
-    prepareCoachText(speakableChessText(nextSpeech), speechVoiceId, speechSpeed)
-  }, [speechEnabled, speechPreload, nextSpeech, speechVoiceId, speechSpeed])
+    if (!speechEnabled || !speechPreload || speechPreloadAll || !nextSpeech) return
+    void prepareCoachText(speakableChessText(nextSpeech), speechVoiceId, speechSpeed).catch(() => undefined)
+  }, [speechEnabled, speechPreload, speechPreloadAll, nextSpeech, speechVoiceId, speechSpeed])
 
   if (!move)
     return (
