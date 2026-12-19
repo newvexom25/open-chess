@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { normalizeSpeechText } from './features/review/speech'
+import { normalizeSpeechText, splitSpeechSentences } from './features/review/speech'
 
 interface NativeTtsPlugin {
   speak(options: { text: string; sid: number; speed: number }): Promise<void>
@@ -45,11 +45,14 @@ function speakInBrowser(text: string, lang: string, speed: number): () => void {
 
 export async function prepareCoachText(rawText: string, voiceId = 0, speed = 1): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return
-  const text = normalizeSpeechText(rawText)
-  if (!text || text.length > 4000) return
+  const sentences = splitSpeechSentences(rawText)
+  if (!sentences.length) return
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
-  // Native preparation is already serialized by the plugin; don't add a per-sentence timer.
-  await NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
+  // Prepare each sentence as its own cached clip, in order, without a timer between jobs.
+  for (const text of sentences) {
+    if (text.length > 4000) continue
+    await NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
+  }
 }
 
 export function stopCoachSpeech(): void {
@@ -78,12 +81,17 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0, speed
     return () => undefined
   }
 
+  const sentences = splitSpeechSentences(text).filter((sentence) => sentence.length <= 4000)
+  if (!sentences.length) return () => undefined
   const request = speechGeneration
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
   let active = true
+  let activeSentence = 0
 
   void NativeTts.addListener('progress', ({ progress }) => {
-    if (active && request === speechGeneration) reportProgress(progress)
+    if (active && request === speechGeneration) {
+      reportProgress((activeSentence + Math.max(0, Math.min(1, progress))) / sentences.length)
+    }
   })
     .then(async (handle) => {
       if (!active || request !== speechGeneration) {
@@ -92,7 +100,13 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0, speed
       }
       activeListener = handle
       try {
-        await NativeTts.speak({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
+        // One native synthesis/playback call per sentence prevents multi-step narration batches.
+        for (let index = 0; index < sentences.length; index++) {
+          if (!active || request !== speechGeneration) break
+          activeSentence = index
+          await NativeTts.speak({ text: sentences[index], sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
+          if (active && request === speechGeneration) reportProgress((index + 1) / sentences.length)
+        }
       } catch (error) {
         if (active && request === speechGeneration) {
           reportProgress(1)
