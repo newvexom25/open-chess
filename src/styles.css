@@ -128,6 +128,54 @@
   --text-3: #6f6c68;
 }
 
+/* Premium app palettes. The classic skin intentionally keeps the original tokens unchanged. */
+:root[data-skin='premium'] {
+  color-scheme: dark;
+  --bg: #11100d;
+  --bg-rail: #090806;
+  --panel: #191713;
+  --panel-2: #211d15;
+  --raise: #2d281d;
+  --raise-2: #39311f;
+  --line: #504329;
+  --line-strong: #a68a43;
+  --text: #f6f0df;
+  --text-2: #d6c89e;
+  --text-3: #b7a879;
+  --accent: #d4af37;
+  --accent-hi: #e8c85b;
+  --accent-lo: #80621b;
+  --on-accent: #17130a;
+  --accent-mark: #e8c85b;
+  --success-strong: #80621b;
+  --win-text: #e8c85b;
+}
+:root[data-skin='premium-white'] {
+  color-scheme: light;
+  --bg: #f7f4ea;
+  --bg-rail: #fffdf7;
+  --panel: #fffdf8;
+  --panel-2: #f3eedf;
+  --raise: #eee5cd;
+  --raise-2: #e4d8b5;
+  --line: #d7c89e;
+  --line-strong: #89723a;
+  --text: #211c10;
+  --text-2: #51472f;
+  --text-3: #6b5b35;
+  --accent: #8b6b12;
+  --accent-hi: #a27d16;
+  --accent-lo: #70520a;
+  --on-accent: #fffdf8;
+  --accent-mark: #8b6b12;
+  --success-strong: #70520a;
+  --win-text: #70520a;
+  --loss-text: #a8321f;
+}
+:root[data-skin='premium-white'][data-contrast='high'] {
+  --text-3: #51472f;
+}
+
 /* Opt-in: chess.com's green with white text is 2.4:1; these tones reach WCAG AA */
 :root[data-contrast='high'] {
   --accent: #4e8228;
