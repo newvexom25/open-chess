@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import com.getcapacitor.ActivityResult;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -159,7 +159,7 @@ public class NativeEnginePlugin extends Plugin {
                         // Consume the rest of the gzip stream so its CRC/trailer is verified too.
                         byte[] drain = new byte[32768];
                         while (tar.read(drain) != -1) { /* verify archive trailer */ }
-                        try (InputStream in = new FileInputStream(candidate); OutputStream out = new FileOutputStream(destination)) {
+                        try (InputStream in = new FileInputStream(candidate); FileOutputStream out = new FileOutputStream(destination)) {
                             byte[] buffer = new byte[32768];
                             int count;
                             while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
