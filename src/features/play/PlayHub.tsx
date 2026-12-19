@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Chess } from 'chess.js'
-import { Users, PuzzlePiece, Timer, SlidersHorizontal, UsersThree, Ranking, SquaresFour } from '@phosphor-icons/react'
+import { Users, PuzzlePiece, Timer, SlidersHorizontal, UsersThree, Ranking, SquaresFour, Cpu } from '@phosphor-icons/react'
 import { botName, resolveBot, type Bot } from './bots'
 import { BotGrid, BotRow, ColorPicker, type ColorChoice } from './BotGrid'
 import { CHALLENGE_BOTS, DEFAULT_BOT, STANDARD_BOTS } from './standardBots'
@@ -147,6 +147,7 @@ export default function PlayHub() {
     { to: '/league', icon: Ranking, label: t('league.title') },
     { to: '/variants', icon: SquaresFour, label: t('variants.title') },
     { to: '/play/local', icon: Users, label: t('play.local') },
+    { to: '/engine-battle', icon: Cpu, label: 'Engine battles' },
   ]
 
   return (
