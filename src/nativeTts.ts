@@ -1,8 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { CHOTU_VOICE_IDS, phonemizeChotuText } from './chotuPhonemizer'
 
 interface NativeTtsPlugin {
-  speak(options: { phonemes: string[]; voiceId: string }): Promise<void>
+  speak(options: { text: string; sid: number }): Promise<void>
   stop(): Promise<void>
   addListener(
     eventName: 'progress',
@@ -54,22 +53,22 @@ export function stopCoachSpeech(): void {
   }
 }
 
-/** Android uses the bundled Chotu neural model; browser builds retain browser speech. */
+/** Android uses the bundled Kitten Nano model through Sherpa-ONNX; browser builds retain browser speech. */
 export function speakCoachText(rawText: string, lang: string, voiceId = 0): () => void {
-  const text = rawText.replace(/\s+/g, ' ').trim()
+  const text = rawText.replace(/\\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
   if (!/^en(?:-|$)/i.test(lang || 'en')) {
     reportProgress(1)
     window.dispatchEvent(new CustomEvent('openchess:coach-error', {
-      detail: { message: 'Chotu voice currently supports English only.' },
+      detail: { message: 'Kitten Nano voice currently supports English only.' },
     }))
     return () => undefined
   }
 
   const request = speechGeneration
-  const selectedVoice = Math.max(0, Math.min(CHOTU_VOICE_IDS.length - 1, Math.trunc(voiceId)))
+  const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
   let active = true
 
   void NativeTts.addListener('progress', ({ progress }) => {
@@ -82,12 +81,7 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0): () =
       }
       activeListener = handle
       try {
-        const phonemes = await phonemizeChotuText(text, selectedVoice)
-        if (!active || request !== speechGeneration) return
-        await NativeTts.speak({
-          phonemes,
-          voiceId: CHOTU_VOICE_IDS[selectedVoice],
-        })
+        await NativeTts.speak({ text, sid })
       } catch (error) {
         if (active && request === speechGeneration) {
           reportProgress(1)
