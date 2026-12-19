@@ -26,6 +26,10 @@ export function detectLang(prefs: readonly string[] = typeof navigator === 'unde
 /** 'system' follows the device's light/dark preference. */
 export type ThemeChoice = 'system' | 'dark' | 'light'
 
+/** App-wide visual palette, independent of the selected chessboard colours. */
+export const APP_SKINS = ['classic', 'premium', 'premium-white'] as const
+export type AppSkin = (typeof APP_SKINS)[number]
+
 /** The board colours; each one's squares are set in styles.css under [data-board]. */
 export const BOARD_THEMES = ['green', 'brown', 'blue', 'gray', 'purple'] as const
 export type BoardTheme = (typeof BOARD_THEMES)[number]
@@ -42,6 +46,7 @@ export interface AssistSettings {
 export interface Settings {
   lang: Lang
   theme: ThemeChoice
+  skin: AppSkin
   board: BoardTheme
   pieces: PieceSet
   sound: boolean
@@ -87,6 +92,7 @@ export interface Settings {
 const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   lang: LANGS,
   theme: ['system', 'dark', 'light'] satisfies ThemeChoice[],
+  skin: APP_SKINS,
   board: BOARD_THEMES,
   pieces: PIECE_SETS,
   soundSet: SOUND_SETS,
@@ -97,6 +103,7 @@ export const useSettings = create<Settings>()(
     (set) => ({
       lang: detectLang(),
       theme: 'system',
+      skin: 'classic',
       board: 'green',
       pieces: 'staunty',
       sound: true,
@@ -209,9 +216,10 @@ export function applyInitialDocumentSettings() {
   applyDocumentSettings({ ...s, theme: s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme })
 }
 
-export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast'> & { theme: 'dark' | 'light' }) {
+export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast' | 'skin'> & { theme: 'dark' | 'light' }) {
   const root = document.documentElement
   root.dataset.theme = s.theme
+  root.dataset.skin = s.skin
   root.dataset.contrast = s.highContrast ? 'high' : 'normal'
   root.dataset.board = s.board
   root.dataset.pieces = s.pieces
