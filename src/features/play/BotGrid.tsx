@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Shuffle } from '@phosphor-icons/react'
+import { Shuffle, Plus } from '@phosphor-icons/react'
+import { Link } from 'react-router-dom'
 import { PieceIcon } from '../../board/PieceIcon'
 import { Segmented } from '../../ui/kit'
 import { useSettings } from '../../settings'
@@ -19,6 +20,7 @@ export function BotGrid({ selected, onSelect, customBots }: { selected: Bot; onS
   return (
     // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
+      <Link to="/clones" className="btn btn-primary col-span-2 w-full"><Plus size={18} weight="bold" /> Create your own bot</Link>
       {STANDARD_GROUPS.map((g) => (
         <div key={g} className="min-w-0">
           <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">{t(`bots.group.${g}`)}</h2>
