@@ -7,17 +7,11 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-// Release signing: android/keystore.properties (git-ignored) or OC_KEYSTORE_* env vars in CI.
-// Without either, release builds stay unsigned. Keep the keystore backed up: losing it means
-// users can't update the installed app.
 def keystoreProps = new Properties()
 def keystorePropsFile = rootProject.file('keystore.properties')
 if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
 def signingValue = { String key, String env -> keystoreProps.getProperty(key) ?: System.getenv(env) }
-def releaseStoreFile = signingValue('storeFile', 'OC_KEYSTORE_FILE')
 
-// The version comes from package.json, which release-please bumps. versionCode is derived from it
-// (0.5.2 -> 5002), so it always grows with the version and is never edited by hand.
 def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
 def (vMajor, vMinor, vPatch) = appVersion.tokenize('-')[0].tokenize('.').collect { it as int }
 def appVersionCode = vMajor * 1000000 + vMinor * 1000 + vPatch
@@ -31,16 +25,15 @@ android {
         versionCode appVersionCode
         versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
     signingConfigs {
         release {
-            if (releaseStoreFile) {
-                storeFile file(releaseStoreFile)
+            if (signingValue('storeFile', 'OC_KEYSTORE_FILE')) {
+                storeFile file(signingValue('storeFile', 'OC_KEYSTORE_FILE'))
                 storePassword signingValue('storePassword', 'OC_KEYSTORE_PASSWORD')
                 keyAlias signingValue('keyAlias', 'OC_KEY_ALIAS')
                 keyPassword signingValue('keyPassword', 'OC_KEY_PASSWORD')
@@ -49,8 +42,7 @@ android {
     }
     buildTypes {
         release {
-            if (releaseStoreFile) signingConfig = signingConfigs.release
-            // R8 stays off: what it breaks only shows on a device, and no store asks for it here
+            if (signingValue('storeFile', 'OC_KEYSTORE_FILE')) signingConfig = signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -63,6 +55,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation 'com.github.k2-fsa:sherpa-onnx:v2.0.3'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

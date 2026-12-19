@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatScore, legalMoveCount, parseInfo } from './engine'
+import { normalizeUciLine } from './uci'
 
 describe('parseInfo', () => {
   const line = 'info depth 18 seldepth 24 multipv 2 score cp 35 nodes 1 nps 1 time 1 pv e2e4 e7e5 g1f3'
@@ -41,5 +42,15 @@ describe('legalMoveCount', () => {
     expect(legalMoveCount('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')).toBe(20)
     expect(legalMoveCount('k7/8/1K6/8/8/8/8/7R b - - 0 1')).toBe(1)
     expect(legalMoveCount('not a fen')).toBe(Infinity)
+  })
+})
+
+
+describe('normalizeUciLine', () => {
+  it('removes surrounding whitespace from UCI worker output', () => {
+    expect(normalizeUciLine('uciok ')).toBe('uciok')
+    expect(normalizeUciLine('  readyok  ')).toBe('readyok')
+    expect(normalizeUciLine(' bestmove e2e4 ')).toBe('bestmove e2e4')
+    expect(normalizeUciLine({ type: 'uciok' })).toBe('[object Object]')
   })
 })

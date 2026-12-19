@@ -3,6 +3,11 @@
  * (variants/fairyEngine.ts) have in common. Once the worker crashes, fails to load or is
  * terminated, everything waiting on it rejects and every later wait rejects at once.
  */
+/** UCI engines may legally pad output lines with whitespace; normalize before matching protocol tokens. */
+export function normalizeUciLine(data: unknown): string {
+  return (typeof data === 'string' ? data : String(data)).trim()
+}
+
 export class UciWorker {
   private worker: Worker
   private listeners = new Set<(line: string) => void>()
@@ -21,12 +26,16 @@ export class UciWorker {
   ) {
     this.worker = new Worker(url)
     this.worker.onmessage = (e: MessageEvent) => {
-      const line = typeof e.data === 'string' ? e.data : String(e.data)
+      const line = normalizeUciLine(e.data)
       for (const l of this.listeners) l(line)
     }
     this.worker.onerror = (e: ErrorEvent) => {
       e.preventDefault()
       const err = new Error(e.message || `${name} failed to load`)
+      if (this.fail(err)) this.onFail?.(err)
+    }
+    this.worker.onmessageerror = () => {
+      const err = new Error(`${name} sent a message the app could not read`)
       if (this.fail(err)) this.onFail?.(err)
     }
   }
@@ -48,7 +57,14 @@ export class UciWorker {
 
   /** A command, or any other message the engine build understands. */
   post(msg: unknown) {
-    this.worker.postMessage(msg)
+    if (this.error) throw this.error
+    try {
+      this.worker.postMessage(msg)
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause))
+      if (this.fail(err)) this.onFail?.(err)
+      throw err
+    }
   }
 
   /**

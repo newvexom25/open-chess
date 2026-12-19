@@ -19,7 +19,7 @@
     "data:puzzles": "node scripts/build-puzzles.mjs",
     "data:avatars": "node scripts/build-avatars.mjs",
     "data:sounds": "node scripts/build-sounds.mjs",
-    "android": "npm run build && npx cap sync android",
+    "android": "node scripts/download-kitten-model.mjs && npm run build && npx cap sync android",
     "postinstall": "node scripts/copy-engine.mjs",
     "e2e": "playwright test"
   },
@@ -46,7 +46,8 @@
     "react-i18next": "^18.0.3",
     "react-router-dom": "^7.18.7",
     "stockfish": "^19.0.1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "ephone": "1.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",

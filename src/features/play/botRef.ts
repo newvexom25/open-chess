@@ -24,6 +24,7 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
       bio: { es: 'Motor UCI personalizado instalado localmente.', en: 'Custom UCI engine installed locally.' },
       customEngineId: customEngine.id,
       customEngineSource: customEngine.source,
+      avatarImage: customEngine.avatarImage,
     }
   }
   // another clone's row never stands in for this one

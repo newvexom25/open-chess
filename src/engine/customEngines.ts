@@ -61,6 +61,13 @@ export async function importCustomEngineUrl(url: string, name: string) {
   return addCustomEngine({ name, source })
 }
 
+export async function saveCustomEngineAvatar(id: string, avatarImage: string | undefined) {
+  if (avatarImage && (!/^data:image\/(png|jpeg|webp);base64,/i.test(avatarImage) || avatarImage.length > 900_000)) {
+    throw new Error('Choose a PNG, JPEG or WebP image smaller than 650 KB.')
+  }
+  await db.customEngines.update(id, { avatarImage, updatedAt: Date.now() })
+}
+
 export async function renameCustomEngine(id: string, name: string) {
   await db.customEngines.update(id, { name: cleanName(name), updatedAt: Date.now() })
 }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowsClockwise, Trash, UsersThree } from '@phosphor-icons/react'
-import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Segmented, SectionTitle, toast, useOnline } from '../../ui/kit'
+import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, SectionTitle, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import { db, type CloneRow } from '../../db/db'
 import { sharedEngine } from '../../engine/engine'
@@ -29,6 +29,8 @@ export default function CloneManager() {
   const [source, setSource] = useUrlState<CloneSource>('tab', 'chesscom', SOURCES)
   const [username, setUsername] = useState(() => remembered(source))
   const [period, setPeriod] = useState<ClonePeriod>('year')
+  const [customName, setCustomName] = useState('')
+  const [customElo, setCustomElo] = useState('')
   const [progress, setProgress] = useState<BuildProgress | null>(null)
   /** what failed; `retry` repeats the build that failed */
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null)
@@ -76,6 +78,7 @@ export default function CloneManager() {
     try {
       const row = await buildClone(opts, sharedEngine(), report, ctrl.signal)
       if (ctrl.signal.aborted) return
+      if (opts.elo !== undefined) row.customElo = opts.elo
       await db.clones.put(row)
       toast(t('clone.ready', { name: row.name }), 'success')
     } catch (e) {
@@ -92,7 +95,8 @@ export default function CloneManager() {
   const nameFor = (s: CloneSource, user: string, p: ClonePeriod) => (s === 'local' ? t(`clone.selfName.${p}`) : user.trim())
   const create = () => {
     if (source !== 'local') rememberUser(source, username.trim())
-    void run({ source, username: source === 'local' ? 'local' : username.trim(), period, name: nameFor(source, username, period) })
+    const elo = customElo.trim() ? Number(customElo) : undefined
+    void run({ source, username: source === 'local' ? 'local' : username.trim(), period, name: customName.trim() || nameFor(source, username, period), elo })
   }
   const busy = !!progress
 
@@ -141,22 +145,17 @@ export default function CloneManager() {
                     />
                   </label>
                 )}
-                <label className="text-sm font-semibold text-fg-3">
+                <div className="grid gap-1 text-sm font-semibold text-fg-3">
                   {t('clone.period')}
-                  <select
-                    className="field mt-1"
-                    value={period}
-                    onChange={(e) => {
-                      setPeriod(e.target.value as ClonePeriod)
-                      setError(null)
-                    }}
-                  >
-                    {PERIODS.map((p) => (
-                      <option key={p} value={p}>
-                        {t(`clone.periods.${p}`)}
-                      </option>
-                    ))}
-                  </select>
+                  <Picker value={period} onChange={(value) => { setPeriod(value); setError(null) }} options={PERIODS.map((p) => ({ value: p, label: t(`clone.periods.${p}`) }))} />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm font-semibold text-fg-3">Bot name
+                  <input className="field" value={customName} onChange={(e) => setCustomName(e.target.value.slice(0, 32))} placeholder={nameFor(source, username, period)} maxLength={32} />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold text-fg-3">Playing rating (optional)
+                  <input className="field tabular" type="number" min={100} max={3200} step={50} value={customElo} onChange={(e) => setCustomElo(e.target.value)} placeholder="Use estimated rating" />
                 </label>
               </div>
             </fieldset>
@@ -170,7 +169,7 @@ export default function CloneManager() {
                 </button>
               </div>
             ) : (
-              <button type="submit" className="btn btn-primary" disabled={source !== 'local' && !username.trim()}>
+              <button type="submit" className="btn btn-primary" disabled={(source !== 'local' && !username.trim()) || (!!customElo.trim() && (!Number.isFinite(Number(customElo)) || Number(customElo) < 100 || Number(customElo) > 3200))}>
                 <UsersThree size={20} weight="bold" /> {t('clone.create')}
               </button>
             )}
@@ -194,7 +193,7 @@ export default function CloneManager() {
                   busy={busy}
                   saved={saved}
                   onPlay={(to) => guard(`clone-${c.id}`, () => nav(to))}
-                  onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id })}
+                  onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id, elo: c.customElo })}
                   onDelete={() => setRemoving(c)}
                 />
               ))}
@@ -247,7 +246,7 @@ function CloneCard({
         <BotAvatar bot={bot} size={48} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-lg font-extrabold">
-            {clone.name} <span className="tabular font-semibold text-fg-3">{clone.elo}</span>
+            {clone.name} <span className="tabular font-semibold text-fg-3">{clone.customElo ?? clone.elo}</span>
           </div>
           <div className="text-sm text-fg-3">
             {t(`clone.sources.${clone.source}`)} · {t(`clone.periods.${clone.period}`)} · {t('clone.games', { count: clone.games })}

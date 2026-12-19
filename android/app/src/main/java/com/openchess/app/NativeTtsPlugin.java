@@ -1,0 +1,241 @@
+package com.openchess.app;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.os.SystemClock;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.k2fsa.sherpa.onnx.GeneratedAudio;
+import com.k2fsa.sherpa.onnx.GenerationConfig;
+import com.k2fsa.sherpa.onnx.OfflineTts;
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+/** Offline Kitten Nano TTS bridge powered by Sherpa-ONNX. */
+@CapacitorPlugin(name = "NativeTts")
+public class NativeTtsPlugin extends Plugin {
+    private static final String MODEL_DIR = "kitten-nano-en-v0_1-fp16";
+    private static final int SAMPLE_RATE = 24000;
+    private final Object lock = new Object();
+    private ExecutorService executor;
+    private OfflineTts tts;
+    private AudioTrack activeTrack;
+    private long generation = 0;
+    private volatile boolean destroyed = false;
+
+    @Override
+    public void load() {
+        executor = Executors.newSingleThreadExecutor();
+    }
+
+    private void emitProgress(double value) {
+        JSObject event = new JSObject();
+        event.put("progress", value);
+        notifyListeners("progress", event);
+    }
+
+    private void copyAssetTree(String assetPath, File destination) throws Exception {
+        String[] children = getContext().getAssets().list(assetPath);
+        if (children == null || children.length == 0) {
+            destination.getParentFile().mkdirs();
+            try (InputStream input = getContext().getAssets().open(assetPath);
+                 FileOutputStream output = new FileOutputStream(destination)) {
+                byte[] buffer = new byte[32768];
+                int read;
+                while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                output.getFD().sync();
+            }
+            return;
+        }
+        if (!destination.exists() && !destination.mkdirs()) {
+            throw new IllegalStateException("Could not create Kitten model directory");
+        }
+        for (String child : children) {
+            copyAssetTree(assetPath + "/" + child, new File(destination, child));
+        }
+    }
+
+    private File ensureModelDirectory() throws Exception {
+        File directory = new File(getContext().getFilesDir(), MODEL_DIR);
+        File model = new File(directory, "model.fp16.onnx");
+        File voices = new File(directory, "voices.bin");
+        File tokens = new File(directory, "tokens.txt");
+        File espeak = new File(directory, "espeak-ng-data");
+        if (model.isFile() && voices.isFile() && tokens.isFile() && espeak.isDirectory()) return directory;
+        if (directory.exists()) deleteTree(directory);
+        if (!directory.mkdirs()) throw new IllegalStateException("Could not prepare Kitten model files");
+        copyAssetTree("models/" + MODEL_DIR, directory);
+        if (!model.isFile() || !voices.isFile() || !tokens.isFile() || !espeak.isDirectory()) {
+            throw new IllegalStateException("Kitten Nano model package is incomplete");
+        }
+        return directory;
+    }
+
+    private void deleteTree(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        file.delete();
+    }
+
+    private void ensureInitialized() throws Exception {
+        if (tts != null) return;
+        File dir = ensureModelDirectory();
+        OfflineTtsKittenModelConfig kitten = OfflineTtsKittenModelConfig.builder()
+            .setModel(new File(dir, "model.fp16.onnx").getAbsolutePath())
+            .setVoices(new File(dir, "voices.bin").getAbsolutePath())
+            .setTokens(new File(dir, "tokens.txt").getAbsolutePath())
+            .setDataDir(new File(dir, "espeak-ng-data").getAbsolutePath())
+            .build();
+        OfflineTtsModelConfig model = OfflineTtsModelConfig.builder()
+            .setKitten(kitten)
+            .setNumThreads(Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors())))
+            .setDebug(false)
+            .build();
+        tts = new OfflineTts(OfflineTtsConfig.builder().setModel(model).build());
+        if (tts.getNumSpeakers() != 8) {
+            tts.release();
+            tts = null;
+            throw new IllegalStateException("Kitten Nano did not expose all eight voices");
+        }
+    }
+
+    private boolean current(long token) {
+        synchronized (lock) { return !destroyed && token == generation; }
+    }
+
+    private void stopTrack() {
+        AudioTrack track;
+        synchronized (lock) { track = activeTrack; activeTrack = null; }
+        if (track != null) {
+            try { track.pause(); } catch (RuntimeException ignored) { }
+            try { track.flush(); } catch (RuntimeException ignored) { }
+            try { track.stop(); } catch (RuntimeException ignored) { }
+            try { track.release(); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private void play(GeneratedAudio audio, long token) throws Exception {
+        float[] samples = audio.getSamples();
+        int rate = audio.getSampleRate();
+        if (samples == null || samples.length == 0 || rate <= 0) {
+            throw new IllegalStateException("Kitten Nano generated empty audio");
+        }
+        int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        int buffer = Math.max(min > 0 ? min : 0, 8192);
+        AudioTrack track = new AudioTrack(
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+            new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+            buffer, AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
+        if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+            track.release();
+            throw new IllegalStateException("Android could not initialize audio output");
+        }
+        synchronized (lock) {
+            if (!current(token)) { track.release(); return; }
+            activeTrack = track;
+        }
+        try {
+            track.play();
+            short[] chunk = new short[2048];
+            int offset = 0;
+            while (offset < samples.length && current(token)) {
+                int count = Math.min(chunk.length, samples.length - offset);
+                for (int i = 0; i < count; i++) {
+                    float value = Math.max(-1f, Math.min(1f, samples[offset + i]));
+                    chunk[i] = (short) (value * 32767f);
+                }
+                int written = track.write(chunk, 0, count, AudioTrack.WRITE_BLOCKING);
+                if (written < 0) throw new IllegalStateException("Audio output failed: " + written);
+                if (written == 0) SystemClock.sleep(5); else offset += written;
+            }
+            long deadline = SystemClock.uptimeMillis() + 30000L;
+            while (current(token) &&
+                Integer.toUnsignedLong(track.getPlaybackHeadPosition()) < samples.length &&
+                SystemClock.uptimeMillis() < deadline) SystemClock.sleep(10);
+            if (SystemClock.uptimeMillis() >= deadline) throw new IllegalStateException("Audio playback timed out");
+        } finally {
+            synchronized (lock) { if (activeTrack == track) activeTrack = null; }
+            try { track.stop(); } catch (RuntimeException ignored) { }
+            track.release();
+        }
+    }
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        final String text = call.getString("text", "").trim();
+        final int sid = call.getInt("sid", 0);
+        if (text.isEmpty() || text.length() > 4000) {
+            call.reject("Speech text is empty or too long");
+            return;
+        }
+        if (sid < 0 || sid > 7) {
+            call.reject("Kitten Nano voice must be between 0 and 7");
+            return;
+        }
+        final long token;
+        synchronized (lock) {
+            if (destroyed) { call.reject("OpenChess is closing"); return; }
+            generation++;
+            token = generation;
+        }
+        stopTrack();
+        emitProgress(0.0);
+        try {
+            executor.execute(() -> {
+                try {
+                    if (!current(token)) return;
+                    ensureInitialized();
+                    if (!current(token)) return;
+                    GenerationConfig config = new GenerationConfig();
+                    config.setSid(sid);
+                    config.setSpeed(1.0f);
+                    config.setSilenceScale(0.2f);
+                    GeneratedAudio audio = tts.generateWithConfigAndCallback(text, config,
+                        samples -> { if (current(token)) emitProgress(0.5); });
+                    if (current(token)) play(audio, token);
+                    if (current(token)) {
+                        emitProgress(1.0);
+                        call.resolve();
+                    }
+                } catch (Exception | LinkageError error) {
+                    if (current(token)) call.reject(error.getMessage() == null ? "Kitten Nano speech failed" : error.getMessage());
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            call.reject("Kitten Nano voice engine is closing");
+        }
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        synchronized (lock) { generation++; }
+        stopTrack();
+        emitProgress(1.0);
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        synchronized (lock) { destroyed = true; generation++; }
+        stopTrack();
+        if (executor != null) executor.shutdownNow();
+        if (tts != null) { tts.release(); tts = null; }
+        super.handleOnDestroy();
+    }
+}
