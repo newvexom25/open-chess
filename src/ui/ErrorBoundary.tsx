@@ -5,14 +5,14 @@ const RELOADED = 'oc-chunk-reload'
 const RELOAD_EVERY_MS = 5 * 60 * 1000
 
 /**
- * After a deploy the old hashed chunks are gone, so a lazy screen fails to load. One reload picks up the
- * new version; the session flag stops a loop when the failure is something else (offline, a real bug).
+ * A failed lazy chunk after a deploy or an uncaught screen render error can leave the app unusable.
+ * Try one online reload; the session timestamp prevents a persistent bug from creating a reload loop.
  */
 export function reloadOnce(): boolean {
   try {
-    // offline the chunk is missing for good: show the error screen instead of reloading into it
+    // offline a reload cannot recover missing assets: show the error screen instead
     if (!navigator.onLine) return false
-    // at most one reload every few minutes, so a chunk that keeps failing can't loop
+    // at most one automatic recovery every few minutes, so a persistent failure cannot loop
     if (Date.now() - Number(sessionStorage.getItem(RELOADED) ?? 0) < RELOAD_EVERY_MS) return false
     sessionStorage.setItem(RELOADED, String(Date.now()))
   } catch {
@@ -40,7 +40,9 @@ export class ErrorBoundary extends Component<Props, { error: unknown; key: strin
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    if (isChunkError(error) && reloadOnce()) return
+    // Chunk-load failures and ordinary uncaught screen errors both get one automatic recovery attempt.
+    // If the same problem persists, reloadOnce's guard leaves the readable error screen in place.
+    if (reloadOnce()) return
     console.error(error, info.componentStack)
   }
 
