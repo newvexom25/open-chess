@@ -76,7 +76,7 @@ export function splitSpeechSentences(raw: string): string[] {
 
 /** Group sentences into bounded clips so Android starts fewer AudioTracks without truncating long reviews. */
 export function groupSpeechSentences(raw: string, maxChars = 3200): string[] {
-  const limit = Math.max(256, Math.min(4000, Math.trunc(maxChars)))
+  const limit = Math.max(1, Math.min(4000, Math.trunc(maxChars)))
   const groups: string[] = []
   let current = ''
   for (const sentence of splitSpeechSentences(raw)) {
