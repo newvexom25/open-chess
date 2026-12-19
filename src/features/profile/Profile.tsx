@@ -373,7 +373,7 @@ export default function Profile() {
             <Skeleton className="h-40 rounded-ui" />
           ) : data.chessComEvaluation.length > 1 ? (
             <>
-              <RatingChart points={data.chessComEvaluation} lang={lang} label="Average win chance" />
+              <RatingChart points={data.chessComEvaluation} lang={lang} label="Average win chance" valueSuffix="%" />
               <p className="mt-2 text-xs text-fg-3">Each point is one game's average Stockfish win-percentage estimate from your side's perspective, dated by the game end time. This is not Chess.com's internal review accuracy score.</p>
             </>
           ) : (
