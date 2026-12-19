@@ -51,6 +51,8 @@ export interface Settings {
   coachVoiceId: number
   /** Playback/generation speed for coach narration; 1 is the model's normal rate. */
   coachSpeed: number
+  /** Pre-generate the next review narration while the current explanation is playing. */
+  coachPreload: boolean
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -99,6 +101,7 @@ export const useSettings = create<Settings>()(
       coachVoice: true,
       coachVoiceId: 0,
       coachSpeed: 1,
+      coachPreload: false,
       soundSet: 'wood',
       coords: true,
       showDests: true,
