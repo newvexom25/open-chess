@@ -19,8 +19,11 @@ function validateSource(source: string, protocol: CustomEngineProtocol = 'uci'):
   if (new TextEncoder().encode(value).byteLength > MAX_ENGINE_BYTES) {
     throw new Error('This engine is larger than the 12 MB single-file limit.')
   }
-  // This manager accepts browser Worker scripts, not native .exe/.apk files or UCI command-line binaries.
-  if (!/\buci\b/i.test(value)) throw new Error('This file does not look like a UCI engine worker.')
+  // This manager accepts browser Worker scripts, not native .exe/.apk files or command-line binaries.
+  const looksCompatible = protocol === 'xboard'
+    ? /\b(?:xboard|protover|feature)\b/i.test(value)
+    : /\buci\b/i.test(value)
+  if (!looksCompatible) throw new Error(protocol === 'xboard' ? 'This file does not look like an XBoard/CECP engine worker.' : 'This file does not look like a UCI engine worker.')
   return value
 }
 
