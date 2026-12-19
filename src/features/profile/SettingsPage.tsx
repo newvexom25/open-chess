@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
@@ -160,7 +161,15 @@ export default function SettingsPage() {
               <label htmlFor="coach-speed" className="flex items-center justify-between text-sm font-semibold text-fg-3">Speech speed <span className="tabular">{s.coachSpeed.toFixed(2)}×</span></label>
               <input id="coach-speed" type="range" min="0.75" max="1.5" step="0.05" value={s.coachSpeed} onChange={(e) => s.set({ coachSpeed: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
               <p className="text-xs text-fg-3">1.00× is normal speed. Increase it if the voice sounds too slow.</p>
-              <Toggle checked={s.coachPreload} onChange={(v) => s.set({ coachPreload: v })} label="Prepare next voice explanation" hint="Generate the next move's audio in advance to reduce waiting. Uses a little extra memory." />
+              <Toggle checked={s.coachPreload} onChange={(v) => s.set({ coachPreload: v, ...(v ? { coachPreloadAll: false } : {}) })} label="Prepare next voice explanation" hint="Generate only the next move's audio in advance to reduce waiting." />
+              {Capacitor.getPlatform() === 'android' && /^en(?:-|$)/i.test(s.lang) && (
+                <Toggle
+                  checked={s.coachPreloadAll}
+                  onChange={(v) => s.set({ coachPreloadAll: v, ...(v ? { coachPreload: false } : {}) })}
+                  label="Preload all review audio"
+                  hint="After Stockfish finishes reviewing, generate audio for every eligible move in order. Uses additional memory; older audio may be evicted in very long games."
+                />
+              )}
               <p className="text-xs text-fg-3">Kitten Nano runs offline on your device and includes eight English voices (four male and four female). Speech is currently English-only; it does not use Android's installed Text-to-speech service.</p>
             </div>
           )}
