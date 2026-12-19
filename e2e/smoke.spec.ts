@@ -266,6 +266,8 @@ test('a clone asks before replacing a saved game against another bot, and contin
   ])
   await page.evaluate((g) => localStorage.setItem('oc-live-bot', g), savedPipGame)
   await page.reload()
+  // Reload returns to the default Create clone tab; switch back to the saved clone list.
+  await page.getByRole('radio', { name: 'Your clones' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('You have an unfinished game against Pip')
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
