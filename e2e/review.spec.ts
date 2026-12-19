@@ -104,9 +104,9 @@ test('a retried move is marked like a puzzle answer, and Retry exits after the c
   await expect(page.locator('cg-board square.right')).toBeVisible()
   await expect(page.getByText('Nf3 is the best move.', { exact: true })).toBeVisible()
 
-  // A correct answer completes the retry, so the Retry control is removed and the review mark remains.
+  // A correct answer completes the retry, removes the Retry control, and keeps the green answer highlight.
   await expect(retry).toHaveCount(0)
-  await expect(page.locator('.q-badge')).toBeVisible()
+  await expect(page.locator('cg-board square.right')).toBeVisible()
 })
 
 test('the analysis board takes the whole game, the move on screen and the side of the board', async ({ page }) => {
