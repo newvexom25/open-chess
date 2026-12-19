@@ -262,7 +262,7 @@ export default function Profile() {
         setGameTask({ kind: 'analysis', done: i + 1, total: pending.length })
       }
       if (!taskCancelled.current) {
-        toast('Finished analysing ' + (pending.length - failed) + ' of ' + pending.length + ' Chess.com games.', failed ? 'info' : 'success')
+        toast('Finished analysing ' + (pending.length - failed) + ' of ' + pending.length + ' Chess.com games.', failed ? 'error' : 'success')
         if (failed) setGameTaskError(failed + ' games could not be analysed. The remaining games were processed.')
       }
     } catch (error) {
@@ -278,14 +278,16 @@ export default function Profile() {
     taskCancelled.current = true
     importController.current?.abort()
     if (activeAnalysis.current) activeAnalysis.current.cancelled = true
-    sharedEngine().stop()
+    if (activeAnalysis.current) sharedEngine().stop()
   }
 
   useEffect(() => () => {
     taskCancelled.current = true
     importController.current?.abort()
-    if (activeAnalysis.current) activeAnalysis.current.cancelled = true
-    sharedEngine().stop()
+    if (activeAnalysis.current) {
+      activeAnalysis.current.cancelled = true
+      sharedEngine().stop()
+    }
   }, [])
 
   useEffect(() => {
