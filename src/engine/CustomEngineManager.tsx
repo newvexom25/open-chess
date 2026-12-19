@@ -96,7 +96,10 @@ export function CustomEngineManager() {
           <label className="grid gap-1 text-sm font-semibold">Engine name<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" /></label>
           <label className="grid gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
           <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name, protocol); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
-          {Capacitor.getPlatform() === 'android' && <button className="btn w-full" disabled={busy} onClick={() => void run(async () => { const engine = await importNativeEngineArchive(); setAddOpen(false); return `${engine.name} installed and ready for testing.` })}>Choose Android Stockfish .tar.gz archive</button>}
+          {Capacitor.getPlatform() === 'android' && <>
+            <button className="btn btn-primary w-full" disabled={busy} onClick={() => void run(async () => { const engine = await installOfficialStockfish(); setAddOpen(false); return `${engine.name} installed. Use Test engine to verify it.` })}>Download official Stockfish 19 · Android ARM64</button>
+            <button className="btn w-full" disabled={busy} onClick={() => void run(async () => { const engine = await importNativeEngineArchive(); setAddOpen(false); return `${engine.name} installed and ready for testing.` })}>Choose another Android .tar.gz archive</button>
+          </>}
           <div className="text-center text-xs font-semibold text-fg-3">OR IMPORT A JAVASCRIPT FILE</div>
           <label className="btn w-full cursor-pointer">Choose JavaScript Worker file (.js)<input type="file" accept=".js,text/javascript,application/javascript" className="sr-only" disabled={busy} onChange={(e) => { const input=e.currentTarget; const file=input.files?.[0]; if(file) void run(async()=>{await importCustomEngineFile(file,name || file.name.replace(/\.js$/i,''),protocol); setName(''); input.value=''; setAddOpen(false)}) }} /></label>
           {message && <p role="status" className="text-sm text-fg-2">{message}</p>}
