@@ -109,7 +109,7 @@ export const useSettings = create<Settings>()(
       sound: true,
       coachVoice: true,
       coachVoiceId: 0,
-      coachSpeed: 1,
+      coachSpeed: 1.15,
       coachPreload: false,
       coachPreloadAll: false,
       soundSet: 'wood',
@@ -132,9 +132,12 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'oc-settings',
-      // v1 added the 'system' theme; older saves need no change, merge validates them all
-      version: 2,
-      migrate: (persisted) => persisted as Settings,
+      // v1 added the 'system' theme; v3 slightly raises the old default coach speed to avoid sluggish narration.
+      version: 3,
+      migrate: (persisted) => {
+        const state = persisted as Partial<Settings> | undefined
+        return { ...state, coachSpeed: state?.coachSpeed === 1 ? 1.15 : state?.coachSpeed } as Settings
+      },
       merge: (persisted, current) => mergeSettings(persisted, current),
     },
   ),
@@ -159,6 +162,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     const now = current[key]
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
     if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
+    if (key === 'coachSpeed' && (!Number.isFinite(v) || (v as number) < 0.75 || (v as number) > 1.5)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too
