@@ -5,7 +5,7 @@ import { Cpu, Play, Stop } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { Engine } from '../../engine/engine'
 import { customEngineWorker } from '../../engine/customEngines'
-import { db, type CloneRow, type CustomEngineRow } from '../../db/db'
+import { db, type CloneRow, type CustomBotRow, type CustomEngineRow } from '../../db/db'
 import { BOTS, playAtElo } from '../play/bots'
 import { cloneMove } from '../clone/clone'
 import { START_FEN, parseUci } from '../../chess/util'
@@ -14,10 +14,11 @@ import { PageHeader, Panel, Picker } from '../../ui/kit'
 type PlayerChoice = { id: string; label: string; kind: 'stockfish' | 'bot' | 'clone' | 'custom'; elo?: number; clone?: CloneRow; custom?: CustomEngineRow }
 type RunningEngine = { engine: Engine; revoke?: () => void }
 
-function makeChoices(clones: CloneRow[], custom: CustomEngineRow[]): PlayerChoice[] {
+function makeChoices(clones: CloneRow[], custom: CustomEngineRow[], customBots: CustomBotRow[]): PlayerChoice[] {
   return [
     { id: 'stockfish', label: 'Stockfish (full strength)', kind: 'stockfish' },
     ...BOTS.filter((b) => !b.challenge).map((b) => ({ id: `bot:${b.id}`, label: `${b.name} · ${b.elo}`, kind: 'bot' as const, elo: b.elo })),
+    ...customBots.map((bot) => ({ id: `userbot:${bot.id}`, label: `${bot.name} · ${bot.elo} (custom bot)`, kind: 'bot' as const, elo: bot.elo })),
     ...clones.map((clone) => ({ id: `clone:${clone.id}`, label: `Clone: ${clone.name}`, kind: 'clone' as const, elo: clone.customElo ?? clone.elo, clone })),
     ...custom.map((engine) => ({ id: `custom:${engine.id}`, label: `Engine: ${engine.name}`, kind: 'custom' as const, custom: engine })),
   ]
@@ -27,7 +28,8 @@ function makeChoices(clones: CloneRow[], custom: CustomEngineRow[]): PlayerChoic
 export default function EngineBattle() {
   const clones = useLiveQuery(() => db.clones.toArray(), []) ?? []
   const custom = useLiveQuery(() => db.customEngines.toArray(), []) ?? []
-  const choices = makeChoices(clones, custom)
+  const customBots = useLiveQuery(() => db.customBots.toArray(), []) ?? []
+  const choices = makeChoices(clones, custom, customBots)
   const [white, setWhite] = useState('stockfish')
   const [black, setBlack] = useState('bot:ivan')
   const [fen, setFen] = useState(START_FEN)
