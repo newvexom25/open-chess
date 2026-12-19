@@ -217,7 +217,8 @@ export function usePrefersReducedMotion(): boolean {
 /** Puts the stored settings on <html> before the first render, so a light theme never flashes dark. */
 export function applyInitialDocumentSettings() {
   const s = useSettings.getState()
-  applyDocumentSettings({ ...s, theme: s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme })
+  const theme = s.skin === 'premium-white' ? 'light' : s.skin === 'premium' ? 'dark' : s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme
+  applyDocumentSettings({ ...s, theme })
 }
 
 export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast' | 'skin'> & { theme: 'dark' | 'light' }) {
