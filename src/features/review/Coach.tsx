@@ -25,7 +25,6 @@ export function Coach({
   canPlayLine,
   opening,
   variant,
-  preparedSpeech,
 }: {
   move?: MoveReview
   /** named at the start position, where there is no move to judge yet */
@@ -35,8 +34,6 @@ export function Coach({
   why: Explanation | null
   /** Rich per-move explanation with varied sentences and step-by-step arrows */
   coach?: CoachExplanation | null
-  /** Speech text prepared with the full game's explanations before the move view opens. */
-  preparedSpeech?: string
   retry: RetryPhase | null
   variation: boolean
   onBest: () => void
@@ -47,11 +44,12 @@ export function Coach({
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
   const speechVoiceId = useSettings((s) => s.coachVoiceId)
+  const speechSpeed = useSettings((s) => s.coachSpeed)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
-  const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
+  const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : (whyText ? `${headline}. ${whyText}` : headline)) : ''
   const naturalSpokenLine = speakableChessText(spokenLine)
   const movePly = move?.ply
 
@@ -60,8 +58,8 @@ export function Coach({
       stopCoachSpeech()
       return
     }
-    return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId)
-  }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, i18n.language])
+    return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId, speechSpeed)
+  }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, speechSpeed, i18n.language])
 
   if (!move)
     return (
