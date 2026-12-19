@@ -96,7 +96,7 @@ export function CustomEngineManager() {
           <label className="grid gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
           <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name, protocol); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
           <div className="text-center text-xs font-semibold text-fg-3">OR IMPORT A FILE</div>
-          <label className="btn w-full cursor-pointer">Choose JavaScript Worker file<input type="file" accept=".js,text/javascript,application/javascript" className="sr-only" disabled={busy} onChange={(e) => { const input=e.currentTarget; const file=input.files?.[0]; if(file) void run(async()=>{await importCustomEngineFile(file,name || file.name.replace(/\\.js$/i,''),protocol); setName(''); input.value=''; setAddOpen(false)}) }} /></label>
+          <label className="btn w-full cursor-pointer">Choose JavaScript Worker file<input type="file" accept=".js,text/javascript,application/javascript" className="sr-only" disabled={busy} onChange={(e) => { const input=e.currentTarget; const file=input.files?.[0]; if(file) void run(async()=>{await importCustomEngineFile(file,name || file.name.replace(/\.js$/i,''),protocol); setName(''); input.value=''; setAddOpen(false)}) }} /></label>
           {message && <p role="status" className="text-sm text-fg-2">{message}</p>}
         </div>
       </Sheet>
