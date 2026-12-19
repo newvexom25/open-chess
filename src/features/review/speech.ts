@@ -65,6 +65,15 @@ export function normalizeSpeechText(raw: string): string {
   return words.join(' ').replace(/\s+([,.;!?])/g, '$1').trim()
 }
 
+/** Split one move's narration into individual TTS units, preserving punctuation and order. */
+export function splitSpeechSentences(raw: string): string[] {
+  const text = normalizeSpeechText(raw)
+  if (!text) return []
+  return (text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [text])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+}
+
 /** Remove SAN tokens from coach narration: the board already shows the move, so speech should explain why. */
 export function speakableChessText(text: string): string {
   const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-hA-H]?[1-8]?x?[a-hA-H][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
