@@ -9,7 +9,7 @@ import { db, type CloneRow, type CustomEngineRow } from '../../db/db'
 import { BOTS, playAtElo } from '../play/bots'
 import { cloneMove } from '../clone/clone'
 import { START_FEN, parseUci } from '../../chess/util'
-import { PageHeader, Panel } from '../../ui/kit'
+import { PageHeader, Panel, Picker } from '../../ui/kit'
 
 type PlayerChoice = { id: string; label: string; kind: 'stockfish' | 'bot' | 'clone' | 'custom'; elo?: number; clone?: CloneRow; custom?: CustomEngineRow }
 type RunningEngine = { engine: Engine; revoke?: () => void }
@@ -33,6 +33,7 @@ export default function EngineBattle() {
   const [fen, setFen] = useState(START_FEN)
   const [moves, setMoves] = useState<string[]>([])
   const [running, setRunning] = useState(false)
+  const [thinkingTime, setThinkingTime] = useState('1000')
   const [message, setMessage] = useState('Choose two opponents and start a match.')
   const cancel = useRef(false)
   const engines = useRef<RunningEngine[]>([])
@@ -74,14 +75,24 @@ export default function EngineBattle() {
         const choice = selected[side]
         const engine = players[side].engine
         setMessage(`${side === 0 ? 'White' : 'Black'} thinking · ${choice.label}`)
+        const turnStarted = performance.now()
+        const thinkMs = Number(thinkingTime)
         let uci: string | null = null
         if (choice.kind === 'clone' && choice.clone) {
           uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) })
         } else if (choice.kind === 'bot') {
           uci = await playAtElo(engine, game.fen(), choice.elo ?? 1000, { startFen: START_FEN, moves: game.history({ verbose: true }) })
         } else {
-          const result = await engine.search(game.fen(), { depth: 12 })
+          const history = game.history({ verbose: true }).map((move) => `${move.from}${move.to}${move.promotion ?? ''}`)
+          const result = await engine.search(game.fen(), {
+            movetime: thinkMs,
+            history: { startFen: START_FEN, moves: history },
+          })
           uci = result.bestmove
+        }
+        // Keep the board still until the selected minimum thinking time has elapsed.
+        while (!cancel.current && performance.now() - turnStarted < thinkMs) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(40, thinkMs - (performance.now() - turnStarted))))
         }
         if (cancel.current) break
         if (!uci) break
@@ -118,16 +129,38 @@ export default function EngineBattle() {
       <div className="grid gap-4 px-4 lg:px-6">
         <Panel className="grid gap-3 p-4">
           <p className="text-sm text-fg-3">Watch Stockfish, built-in bots, your saved clones and imported UCI engines play each other automatically.</p>
-          <label className="grid gap-1 text-sm font-semibold">White
-            <select className="field" value={white} disabled={running} onChange={(e) => setWhite(e.target.value)}>
-              {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm font-semibold">Black
-            <select className="field" value={black} disabled={running} onChange={(e) => setBlack(e.target.value)}>
-              {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-            </select>
-          </label>
+          <div className={running ? 'pointer-events-none opacity-50' : ''}>
+            <Picker
+              label="White"
+              value={white}
+              onChange={setWhite}
+              options={choices.map((choice) => ({ value: choice.id, label: choice.label }))}
+            />
+          </div>
+          <div className={running ? 'pointer-events-none opacity-50' : ''}>
+            <Picker
+              label="Black"
+              value={black}
+              onChange={setBlack}
+              options={choices.map((choice) => ({ value: choice.id, label: choice.label }))}
+            />
+          </div>
+          <div className={running ? 'pointer-events-none opacity-50' : ''}>
+            <Picker
+              label="Thinking time per move"
+              value={thinkingTime}
+              onChange={setThinkingTime}
+              options={[
+                { value: '250', label: '0.25 seconds' },
+                { value: '500', label: '0.5 seconds' },
+                { value: '1000', label: '1 second (default)' },
+                { value: '2000', label: '2 seconds' },
+                { value: '3000', label: '3 seconds' },
+                { value: '5000', label: '5 seconds' },
+                { value: '10000', label: '10 seconds' },
+              ]}
+            />
+          </div>
           <button className="btn btn-primary w-full" onClick={() => void start()} disabled={running || !clones || !custom}>
             {running ? <><Cpu size={18} className="animate-pulse" /> Match running</> : <><Play size={18} weight="fill" /> Start engine battle</>}
           </button>
