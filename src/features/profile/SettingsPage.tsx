@@ -57,18 +57,6 @@ export default function SettingsPage() {
             </div>
           </div>
           <div>
-            <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.theme')}</div>
-            <Segmented
-              value={s.theme}
-              onChange={(theme) => s.set({ theme })}
-              options={[
-                { value: 'system', label: t('settings.system') },
-                { value: 'dark', label: t('settings.dark') },
-                { value: 'light', label: t('settings.light') },
-              ]}
-            />
-          </div>
-          <div>
             <div className="mb-1.5 text-sm font-bold text-fg-3">App appearance</div>
             <Segmented
               value={s.skin}
@@ -77,9 +65,10 @@ export default function SettingsPage() {
                 { value: 'classic', label: 'Classic' },
                 { value: 'premium', label: 'Premium · Black & Gold' },
                 { value: 'premium-blue', label: 'Premium Blue · Blue & Gold' },
+                { value: 'light', label: 'Light · Soft White & Grey' },
               ]}
             />
-            <p className="mt-1 text-xs text-fg-3">Changes the app background, panels, buttons and accent colours. Your board-square and piece choices stay independent.</p>
+            <p className="mt-1 text-xs text-fg-3">Choose the complete app palette. Light uses soft white and grey rather than bright white. Board-square and piece choices stay independent.</p>
           </div>
           <div>
             <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.board')}</div>
