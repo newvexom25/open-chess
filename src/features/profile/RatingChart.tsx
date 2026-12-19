@@ -21,12 +21,15 @@ export function RatingChart({
   label,
   height = 180,
   compact = false,
+  valueSuffix = '',
 }: {
   points: RatingPoint[]
   lang: string
   label?: string
   height?: number
   compact?: boolean
+  /** Optional unit rendered beside every plotted value, e.g. percent. */
+  valueSuffix?: string
 }) {
   const { t } = useTranslation()
   const name = label ?? t('profile.puzzleRating')
@@ -76,7 +79,7 @@ export function RatingChart({
           {points.map((p, i) => (
             <tr key={i}>
               <td>{day.format(p.date)}</td>
-              <td>{num.format(p.rating)}</td>
+              <td>{num.format(p.rating)}{valueSuffix}</td>
             </tr>
           ))}
         </tbody>
@@ -84,7 +87,7 @@ export function RatingChart({
     )
     return { path, xs, ys, ticks, y, summary, table }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, H, num, day, name, t])
+  }, [points, H, num, day, name, t, valueSuffix])
 
   if (!n) return null
 
@@ -123,7 +126,7 @@ export function RatingChart({
   }
 
   const shown = active ?? n - 1
-  const valueText = `${num.format(points[shown].rating)}, ${day.format(points[shown].date)}`
+  const valueText = `${num.format(points[shown].rating)}${valueSuffix}, ${day.format(points[shown].date)}`
   const left = (i: number) => `${(xs[i] / W) * 100}%`
 
   return (
@@ -131,7 +134,7 @@ export function RatingChart({
       {!compact &&
         ticks.map((v) => (
           <span key={v} className="tabular pointer-events-none absolute left-0 w-8 -translate-y-1/2 text-right text-xs text-fg-3" style={{ top: y(v) }} aria-hidden>
-            {num.format(v)}
+            {num.format(v)}{valueSuffix}
           </span>
         ))}
       <div
@@ -180,7 +183,7 @@ export function RatingChart({
               }}
               aria-hidden
             >
-              <span className="tabular">{num.format(points[active].rating)}</span>
+              <span className="tabular">{num.format(points[active].rating)}{valueSuffix}</span>
               <span className="ml-2 text-fg-3">{day.format(points[active].date)}</span>
             </div>
           </>
