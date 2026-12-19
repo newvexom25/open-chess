@@ -698,6 +698,14 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
                 onRetry={retryable ? toggleRetry : undefined}
                 opening={game.opening}
                 variant={variantName}
+                nextSpeech={(() => {
+                  const nextMove = review.moves[at]
+                  const nextPrepared = preparedCoach[at]
+                  if (!nextMove || nextMove.quality === 'book') return undefined
+                  const nextHeadline = coachSentence(nextMove, null, nextMove.san, t)
+                  const nextWhy = nextPrepared?.coach?.text ?? (nextPrepared?.why ? describeWhy(nextPrepared.why, t, i18n.language) : '')
+                  return nextWhy ? `${nextHeadline}. ${nextWhy}` : nextHeadline
+                })()}
               />
               {!variation && !retry && (
                 <EngineLines
