@@ -64,6 +64,7 @@ export default function Profile() {
   const [gameTaskError, setGameTaskError] = useState<string | null>(null)
   const taskCancelled = useRef(false)
   const importController = useRef<AbortController | null>(null)
+  const activeAnalysis = useRef<{ cancelled: boolean } | null>(null)
   const fmt = useNumbers(lang)
   const league = useLeague()
   const streak = useLiveQuery(async () => goalProgress(await db.puzzleAttempts.toArray(), await botGameDays()).streak, [])
@@ -196,6 +197,96 @@ export default function Profile() {
     league === undefined ? undefined : league ? `${fmt.int(league.rating.rating)}${isProvisional(league.rating) ? '?' : ''}` : NONE
   const leagueSub = league === null ? t('profile.leagueNone') : league && isProvisional(league.rating) ? t('league.provisional') : undefined
   const hasResults = !!data && wdlGames(data.results.all) > 0
+
+  async function importAllChessComGames() {
+    const username = chessComUsername.trim()
+    if (!username || gameTask) return
+    const controller = new AbortController()
+    importController.current = controller
+    taskCancelled.current = false
+    setGameTaskError(null)
+    setGameTask({ kind: 'import', done: 0, total: 0 })
+    try {
+      const archives = await chesscomArchives(username, controller.signal)
+      setGameTask({ kind: 'import', done: 0, total: archives.length })
+      let imported = 0
+      for (let i = 0; i < archives.length; i++) {
+        if (taskCancelled.current) break
+        // Chess.com PubAPI requests are deliberately sequential to avoid rate limits.
+        const monthGames = await chesscomMonth(archives[i], controller.signal)
+        for (const remote of monthGames) {
+          if (taskCancelled.current) break
+          const existing = await db.games.where('externalId').equals(remote.externalId).filter((row) => !row.deleted).first()
+          await importRemote(remote, username)
+          if (!existing) imported++
+        }
+        setGameTask({ kind: 'import', done: i + 1, total: archives.length, current: archives[i].slice(-7) })
+      }
+      if (!taskCancelled.current) toast('Imported ' + imported + ' new Chess.com games.', 'success')
+    } catch (error) {
+      if (!taskCancelled.current) {
+        const message = error instanceof Error ? error.message : 'Chess.com games could not be imported.'
+        setGameTaskError(message.includes('429') ? 'Chess.com asked the app to slow down. Try again later.' : message)
+      }
+    } finally {
+      importController.current = null
+      setGameTask(null)
+    }
+  }
+
+  async function analyzeChessComGames() {
+    if (gameTask) return
+    taskCancelled.current = false
+    setGameTaskError(null)
+    const engine = sharedEngine()
+    const signal = { cancelled: false }
+    activeAnalysis.current = signal
+    try {
+      const all = await db.games.where('source').equals('chesscom').filter((game) => !game.deleted && !game.variant && !!game.userColor).toArray()
+      const pending = all.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId == null))
+      setGameTask({ kind: 'analysis', done: 0, total: pending.length })
+      let failed = 0
+      for (let i = 0; i < pending.length; i++) {
+        if (taskCancelled.current) break
+        const game = pending[i]
+        setGameTask({ kind: 'analysis', done: i, total: pending.length, current: game.white + ' — ' + game.black })
+        try {
+          const parsed = parseGame(game.pgn)
+          const analyst = await chessAnalyst(parsed, reviewDepth, engine)
+          await analyzeGame(game, parsed, reviewDepth, analyst, () => undefined, signal)
+        } catch {
+          // A malformed or unsupported PGN should not prevent later games from being reviewed.
+          failed++
+        }
+        if (taskCancelled.current) break
+        setGameTask({ kind: 'analysis', done: i + 1, total: pending.length })
+      }
+      if (!taskCancelled.current) {
+        toast('Finished analysing ' + (pending.length - failed) + ' of ' + pending.length + ' Chess.com games.', failed ? 'info' : 'success')
+        if (failed) setGameTaskError(failed + ' games could not be analysed. The remaining games were processed.')
+      }
+    } catch (error) {
+      if (!taskCancelled.current) setGameTaskError(error instanceof Error ? error.message : 'Game analysis failed.')
+    } finally {
+      engine.stop()
+      activeAnalysis.current = null
+      setGameTask(null)
+    }
+  }
+
+  function cancelGameTask() {
+    taskCancelled.current = true
+    importController.current?.abort()
+    if (activeAnalysis.current) activeAnalysis.current.cancelled = true
+    sharedEngine().stop()
+  }
+
+  useEffect(() => () => {
+    taskCancelled.current = true
+    importController.current?.abort()
+    if (activeAnalysis.current) activeAnalysis.current.cancelled = true
+    sharedEngine().stop()
+  }, [])
 
   useEffect(() => {
     const username = chessComUsername.trim()
