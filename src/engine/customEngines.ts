@@ -13,7 +13,7 @@ function cleanName(name: string): string {
   return value
 }
 
-function validateSource(source: string): string {
+function validateSource(source: string, protocol: CustomEngineProtocol = 'uci'): string {
   const value = source.replace(/^\uFEFF/, '')
   if (!value.trim()) throw new Error('The engine file is empty.')
   if (new TextEncoder().encode(value).byteLength > MAX_ENGINE_BYTES) {
@@ -28,7 +28,7 @@ export async function addCustomEngine(input: CustomEngineInput): Promise<CustomE
   const row: CustomEngineRow = {
     id: crypto.randomUUID(),
     name: cleanName(input.name),
-    source: validateSource(input.source),
+    source: validateSource(input.source, input.protocol),
     protocol: input.protocol === 'xboard' ? 'xboard' : 'uci',
     createdAt: Date.now(),
     updatedAt: Date.now(),
