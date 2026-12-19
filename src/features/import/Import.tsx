@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { MagnifyingGlass, DownloadSimple, CheckCircle, FileArrowUp } from '@phosphor-icons/react'
-import { EmptyState, ErrorNotice, PageHeader, Panel, Segmented, ShowMore, Skeleton, toast, useOnline } from '../../ui/kit'
+import { EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, ShowMore, Skeleton, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import {
   chesscomArchives,
@@ -314,17 +314,13 @@ export default function Import() {
               </form>
               {error && <ErrorNotice id="imp-user-error" className="mt-2" text={error.text} onRetry={error.retry} />}
               {archives.length > 0 && (
-                <div className="mt-3 flex items-center gap-2">
-                  <label htmlFor="imp-month" className="text-sm font-bold text-fg-3">
-                    {t('import.month')}
-                  </label>
-                  <select id="imp-month" className="field max-w-[240px] capitalize" value={month} onChange={(e) => void changeMonth(e.target.value)}>
-                    {archives.map((a) => (
-                      <option key={a} value={a}>
-                        {monthLabel(a)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="mt-3 max-w-[280px]">
+                  <Picker
+                    label={t('import.month')}
+                    value={month}
+                    onChange={(value) => void changeMonth(value)}
+                    options={archives.map((archive) => ({ value: archive, label: monthLabel(archive) }))}
+                  />
                 </div>
               )}
             </Panel>
