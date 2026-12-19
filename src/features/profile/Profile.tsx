@@ -338,6 +338,46 @@ export default function Profile() {
           </div>}
           <p className="text-xs text-fg-3">Your name stays on this device. Only the public Chess.com username is used to request publicly available ratings.</p>
         </Panel>
+        <Panel className="grid gap-3 p-4">
+          <SectionTitle>Chess.com game history</SectionTitle>
+          <p className="text-sm text-fg-3">Import every public archive month for this username, then analyse those games locally with OpenChess's Stockfish engine. Requests are made one month at a time.</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button className="btn btn-primary w-full" disabled={!chessComUsername.trim() || !!gameTask} onClick={() => void importAllChessComGames()}>
+              <DownloadSimple size={18} weight="bold" /> Import all public games
+            </button>
+            <button className="btn w-full" disabled={!chessComUsername.trim() || !!gameTask || !data} onClick={() => void analyzeChessComGames()}>
+              <ArrowsClockwise size={18} weight="bold" /> Analyse imported games
+            </button>
+          </div>
+          {gameTask && (
+            <div className="grid gap-2 rounded-lg bg-panel-2 p-3">
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+                <span>{gameTask.kind === 'import' ? 'Importing monthly archives' : 'Analysing games locally'}</span>
+                <span className="tabular">{gameTask.done}/{gameTask.total}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-raise">
+                <div className="h-full rounded-full bg-accent" style={{ width: (gameTask.total ? (gameTask.done / gameTask.total) * 100 : 0) + '%' }} />
+              </div>
+              {gameTask.current && <p className="truncate text-xs text-fg-3">{gameTask.current}</p>}
+              <button className="btn w-full" onClick={cancelGameTask}>Cancel</button>
+            </div>
+          )}
+          {gameTaskError && <p role="alert" className="text-sm text-danger">{gameTaskError}</p>}
+          {data && <p className="text-xs text-fg-3">{data.chessComEvaluation.length} imported games have a stored local evaluation. Analysis depth: {reviewDepth}.</p>}
+        </Panel>
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com evaluation history</SectionTitle>
+          {!data ? (
+            <Skeleton className="h-40 rounded-ui" />
+          ) : data.chessComEvaluation.length > 1 ? (
+            <>
+              <RatingChart points={data.chessComEvaluation} lang={lang} label="Average win chance" />
+              <p className="mt-2 text-xs text-fg-3">Each point is one game's average Stockfish win-percentage estimate from your side's perspective, dated by the game end time. This is not Chess.com's internal review accuracy score.</p>
+            </>
+          ) : (
+            <EmptyState className="p-0" text="Import and analyse at least two public games to build this chart." />
+          )}
+        </Panel>
         <Panel className="grid grid-cols-2 divide-x divide-line overflow-hidden">
           <RatingBlock to="/puzzles" label={t('profile.puzzleRating')} value={data ? fmt.int(data.rating) : undefined} />
           <RatingBlock to="/league" label={t('profile.leagueRating')} value={leagueValue} sub={leagueSub} />
