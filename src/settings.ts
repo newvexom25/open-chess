@@ -49,6 +49,8 @@ export interface Settings {
   coachVoice: boolean
   /** Chotu TTS voice index (0-7) used by Android coach narration. */
   coachVoiceId: number
+  /** Playback/generation speed for coach narration; 1 is the model's normal rate. */
+  coachSpeed: number
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -92,6 +94,7 @@ export const useSettings = create<Settings>()(
       sound: true,
       coachVoice: true,
       coachVoiceId: 0,
+      coachSpeed: 1,
       soundSet: 'wood',
       coords: true,
       showDests: true,
@@ -111,7 +114,7 @@ export const useSettings = create<Settings>()(
     {
       name: 'oc-settings',
       // v1 added the 'system' theme; older saves need no change, merge validates them all
-      version: 1,
+      version: 2,
       migrate: (persisted) => persisted as Settings,
       merge: (persisted, current) => mergeSettings(persisted, current),
     },
