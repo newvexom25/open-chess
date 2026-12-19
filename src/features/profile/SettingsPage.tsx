@@ -15,14 +15,14 @@ const KINGS = import.meta.glob('../../assets/pieces/*/bK.svg', { eager: true, qu
 const pieceUrl = (all: Record<string, string>, set: string) => Object.entries(all).find(([k]) => k.includes(`/${set}/`))?.[1]
 
 const COACH_VOICES = [
-  { id: 0, name: 'Heart', detail: 'Female · American English' },
-  { id: 1, name: 'Bella', detail: 'Female · American English' },
-  { id: 2, name: 'Nicole', detail: 'Female · American English' },
-  { id: 3, name: 'Adam', detail: 'Male · American English' },
-  { id: 4, name: 'Fenrir', detail: 'Male · American English' },
-  { id: 5, name: 'Michael', detail: 'Male · American English' },
-  { id: 6, name: 'Emma', detail: 'Female · British English' },
-  { id: 7, name: 'Lewis', detail: 'Male · British English' },
+  { id: 0, name: 'Voice 1', detail: 'Male · English' },
+  { id: 1, name: 'Voice 2', detail: 'Female · English' },
+  { id: 2, name: 'Voice 3', detail: 'Male · English' },
+  { id: 3, name: 'Voice 4', detail: 'Female · English' },
+  { id: 4, name: 'Voice 5', detail: 'Male · English' },
+  { id: 5, name: 'Voice 6', detail: 'Female · English' },
+  { id: 6, name: 'Voice 7', detail: 'Male · English' },
+  { id: 7, name: 'Voice 8', detail: 'Female · English' },
 ] as const
 
 export default function SettingsPage() {
@@ -157,7 +157,7 @@ export default function SettingsPage() {
               >
                 Preview selected voice
               </button>
-              <p className="text-xs text-fg-3">Chotu runs offline on your device and includes eight English voices: six American and two British. Speech is currently English-only; it does not use Android's installed Text-to-speech service.</p>
+              <p className="text-xs text-fg-3">Kitten Nano runs offline on your device and includes eight English voices (four male and four female). Speech is currently English-only; it does not use Android's installed Text-to-speech service.</p>
             </div>
           )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
