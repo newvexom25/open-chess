@@ -48,8 +48,7 @@ export async function prepareCoachText(rawText: string, voiceId = 0, speed = 1):
   const text = normalizeSpeechText(rawText)
   if (!text || text.length > 4000) return
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
-  // Awaiting native synthesis makes full-review preloading a bounded, one-line-at-a-time queue.
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 250))
+  // Native preparation is already serialized by the plugin; don't add a per-sentence timer.
   await NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
 }
 
