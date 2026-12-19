@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-no-native-select.mjs",
     "data:openings": "node scripts/build-openings.mjs",
     "data:puzzles": "node scripts/build-puzzles.mjs",
     "data:avatars": "node scripts/build-avatars.mjs",
