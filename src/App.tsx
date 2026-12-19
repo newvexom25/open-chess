@@ -48,7 +48,7 @@ function SharedGame() {
 export function App() {
   const theme = useResolvedTheme()
   const skin = useSettings((s) => s.skin)
-  const displayTheme = skin === 'premium-blue' ? 'light' : skin === 'premium' ? 'dark' : theme
+  const displayTheme = skin === 'premium-blue' || skin === 'premium' ? 'dark' : theme : theme
   const board = useSettings((s) => s.board)
   const lang = useSettings((s) => s.lang)
   const pieces = useSettings((s) => s.pieces)
