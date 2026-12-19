@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // before super: the bridge is built there, and it hands the launch intent to the plugins
         registerPlugin(SharedTextPlugin.class);
         registerPlugin(NativeTtsPlugin.class);
+        registerPlugin(NativeEnginePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
