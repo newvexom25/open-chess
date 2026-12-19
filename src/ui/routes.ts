@@ -16,6 +16,7 @@ const PuzzlesHub = lazy(() => import('../features/puzzles/PuzzlesHub'))
 const Training = lazy(() => import('../features/weaknesses/Training'))
 const Goals = lazy(() => import('../features/goals/Goals'))
 const CloneManager = lazy(() => import('../features/clone/CloneManager'))
+const EngineBattle = lazy(() => import('../features/play/EngineBattle'))
 const PuzzleRated = lazy(() => import('../features/puzzles/PuzzleRated'))
 const PuzzleRush = lazy(() => import('../features/puzzles/PuzzleRush'))
 const PuzzleMistakes = lazy(() => import('../features/puzzles/PuzzleMistakes'))
@@ -66,6 +67,7 @@ const page = (C: ComponentType) => () => createElement(C)
 /** Every screen of the app: App builds the routes, Layout the navigation and placeholders, useRouteChange the tab titles. */
 export const APP_ROUTES: AppRoute[] = [
   { path: '', element: page(Home), skeleton: 'hub', nav: { label: 'nav.home', icon: 'home', rail: 'top', mobile: 'bar' } },
+  { path: 'engine-battle', element: page(EngineBattle), title: 'Engine battles', section: '/play', skeleton: 'board' },
   { path: 'play', element: page(PlayHub), title: 'nav.play', skeleton: 'setup', nav: { label: 'nav.play', icon: 'play', rail: 'top', mobile: 'bar' } },
   { path: 'league', element: page(League), title: 'league.title', skeleton: 'hub', nav: { label: 'league.title', icon: 'league', rail: 'top', mobile: 'more' } },
   { path: 'variants', element: page(VariantsHub), title: 'variants.title', skeleton: 'hub', nav: { label: 'variants.title', icon: 'variants', rail: 'top', mobile: 'more' } },
