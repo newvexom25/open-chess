@@ -74,6 +74,32 @@ export function splitSpeechSentences(raw: string): string[] {
     .filter(Boolean)
 }
 
+/** Group sentences into bounded clips so Android starts fewer AudioTracks without truncating long reviews. */
+export function groupSpeechSentences(raw: string, maxChars = 3200): string[] {
+  const limit = Math.max(256, Math.min(4000, Math.trunc(maxChars)))
+  const groups: string[] = []
+  let current = ''
+  for (const sentence of splitSpeechSentences(raw)) {
+    if (sentence.length > limit) {
+      if (current) groups.push(current)
+      current = ''
+      // Keep oversized sentences intact only when the native plugin can accept them.
+      for (let offset = 0; offset < sentence.length; offset += limit) {
+        groups.push(sentence.slice(offset, offset + limit))
+      }
+      continue
+    }
+    if (current && current.length + 1 + sentence.length > limit) {
+      groups.push(current)
+      current = sentence
+    } else {
+      current = current ? current + ' ' + sentence : sentence
+    }
+  }
+  if (current) groups.push(current)
+  return groups
+}
+
 /** Remove SAN tokens from coach narration: the board already shows the move, so speech should explain why. */
 export function speakableChessText(text: string): string {
   const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-hA-H]?[1-8]?x?[a-hA-H][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
