@@ -130,7 +130,7 @@ export default function EngineBattle() {
       <PageHeader title="Engine battles" back="/play" />
       <div className="grid gap-4 px-4 lg:px-6">
         <Panel className="grid gap-3 p-4">
-          <p className="text-sm text-fg-3">Watch Stockfish, built-in bots, your saved clones and imported UCI engines play each other automatically.</p>
+          <p className="text-sm text-fg-3">Watch Stockfish, built-in bots, your saved clones and imported UCI or XBoard/CECP engines play each other automatically.</p>
           <div className={running ? 'pointer-events-none opacity-50' : ''}>
             <Picker
               label="White"
