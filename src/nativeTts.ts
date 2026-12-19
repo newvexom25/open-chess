@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 interface NativeTtsPlugin {
-  speak(options: { text: string; sid: number }): Promise<void>
+  speak(options: { text: string; sid: number; speed: number }): Promise<void>
   stop(): Promise<void>
   addListener(
     eventName: 'progress',
@@ -19,13 +19,13 @@ function reportProgress(progress: number) {
   }
 }
 
-function speakInBrowser(text: string, lang: string): () => void {
+function speakInBrowser(text: string, lang: string, speed: number): () => void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => undefined
   try {
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = (lang || 'en').replace('_', '-')
-    utterance.rate = 0.96
+    utterance.rate = speed
     utterance.onstart = () => reportProgress(0)
     utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / text.length))
     utterance.onend = () => reportProgress(1)
@@ -54,11 +54,11 @@ export function stopCoachSpeech(): void {
 }
 
 /** Android uses the bundled Kitten Nano model through Sherpa-ONNX; browser builds retain browser speech. */
-export function speakCoachText(rawText: string, lang: string, voiceId = 0): () => void {
+export function speakCoachText(rawText: string, lang: string, voiceId = 0, speed = 1): () => void {
   const text = rawText.replace(/\\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
-  if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang)
+  if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang, Math.max(0.75, Math.min(1.5, speed)))
   if (!/^en(?:-|$)/i.test(lang || 'en')) {
     reportProgress(1)
     window.dispatchEvent(new CustomEvent('openchess:coach-error', {
@@ -81,7 +81,7 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0): () =
       }
       activeListener = handle
       try {
-        await NativeTts.speak({ text, sid })
+        await NativeTts.speak({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
       } catch (error) {
         if (active && request === speechGeneration) {
           reportProgress(1)
