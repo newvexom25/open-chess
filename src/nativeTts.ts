@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 
 interface NativeTtsPlugin {
   speak(options: { text: string; sid: number; speed: number }): Promise<void>
+  prepare(options: { text: string; sid: number; speed: number }): Promise<void>
   stop(): Promise<void>
   addListener(
     eventName: 'progress',
@@ -41,6 +42,14 @@ function speakInBrowser(text: string, lang: string, speed: number): () => void {
   }
 }
 
+export function prepareCoachText(rawText: string, voiceId = 0, speed = 1): void {
+  if (Capacitor.getPlatform() !== 'android') return
+  const text = rawText.replace(/\s+/g, ' ').trim()
+  if (!text || text.length > 4000) return
+  const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
+  void NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) }).catch(() => undefined)
+}
+
 export function stopCoachSpeech(): void {
   speechGeneration++
   if (activeListener) {
@@ -55,7 +64,7 @@ export function stopCoachSpeech(): void {
 
 /** Android uses the bundled Kitten Nano model through Sherpa-ONNX; browser builds retain browser speech. */
 export function speakCoachText(rawText: string, lang: string, voiceId = 0, speed = 1): () => void {
-  const text = rawText.replace(/\\s+/g, ' ').trim()
+  const text = rawText.replace(/\s+/g, ' ').trim()
   stopCoachSpeech()
   if (!text) return () => undefined
   if (Capacitor.getPlatform() !== 'android') return speakInBrowser(text, lang, Math.max(0.75, Math.min(1.5, speed)))
