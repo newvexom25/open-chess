@@ -51,6 +51,11 @@ function useNumbers(lang: string) {
 export default function Profile() {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
+  const profileName = useSettings((s) => s.profileName)
+  const chessComUsername = useSettings((s) => s.chessComUsername)
+  const setSettings = useSettings((s) => s.set)
+  const [onlineRatings, setOnlineRatings] = useState<{ rapid?: number; blitz?: number; bullet?: number } | null>(null)
+  const [onlineStatus, setOnlineStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const fmt = useNumbers(lang)
   const league = useLeague()
   const streak = useLiveQuery(async () => goalProgress(await db.puzzleAttempts.toArray(), await botGameDays()).streak, [])
@@ -173,10 +178,56 @@ export default function Profile() {
   const leagueSub = league === null ? t('profile.leagueNone') : league && isProvisional(league.rating) ? t('league.provisional') : undefined
   const hasResults = !!data && wdlGames(data.results.all) > 0
 
+  useEffect(() => {
+    const username = chessComUsername.trim()
+    if (!username) {
+      setOnlineRatings(null)
+      setOnlineStatus('idle')
+      return
+    }
+    const controller = new AbortController()
+    setOnlineStatus('loading')
+    fetch(`https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Chess.com profile unavailable')
+        return response.json() as Promise<Record<string, { last?: { rating?: number } }>>
+      })
+      .then((stats) => {
+        if (controller.signal.aborted) return
+        const rating = (key: string) => {
+          const value = stats[key]?.last?.rating
+          return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+        }
+        setOnlineRatings({ rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') })
+        setOnlineStatus('ready')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOnlineStatus('error')
+      })
+    return () => controller.abort()
+  }, [chessComUsername])
+
   return (
     <div className="mx-auto max-w-4xl pb-8">
       <PageHeader title={t('profile.title')} />
       <div className="grid gap-4 px-4 lg:px-6">
+        <Panel className="grid gap-3 p-4">
+          <SectionTitle>Player profile</SectionTitle>
+          <label className="grid gap-1 text-sm font-semibold text-fg-3">Name
+            <input className="field" maxLength={48} value={profileName} onChange={(e) => setSettings({ profileName: e.target.value.slice(0, 48) })} placeholder="Your name" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold text-fg-3">Chess.com username
+            <input className="field" maxLength={32} autoCapitalize="off" autoCorrect="off" spellCheck={false} value={chessComUsername} onChange={(e) => setSettings({ chessComUsername: e.target.value.trim().replace(/^@/, '') })} placeholder="username" />
+          </label>
+          {chessComUsername.trim() && <div className="rounded-lg bg-panel-2 p-3">
+            <p className="mb-2 text-sm font-bold">Chess.com online ratings</p>
+            {onlineStatus === 'loading' ? <p className="text-sm text-fg-3">Loading public profile…</p> : onlineStatus === 'error' ? <p className="text-sm text-fg-3">Could not load public stats. Check the username or connection.</p> : onlineStatus === 'ready' ? <div className="grid grid-cols-3 gap-2 text-center">
+              {(['rapid', 'blitz', 'bullet'] as const).map((mode) => <div key={mode}><p className="text-xs capitalize text-fg-3">{mode}</p><p className="tabular font-bold">{onlineRatings?.[mode] ?? '–'}</p></div>)}
+            </div> : null}
+            <a className="mt-2 inline-block text-xs text-fg-3 underline" href={`https://www.chess.com/member/${encodeURIComponent(chessComUsername.trim())}`} target="_blank" rel="noreferrer">Open public Chess.com profile</a>
+          </div>}
+          <p className="text-xs text-fg-3">Your name stays on this device. Only the public Chess.com username is used to request publicly available ratings.</p>
+        </Panel>
         <Panel className="grid grid-cols-2 divide-x divide-line overflow-hidden">
           <RatingBlock to="/puzzles" label={t('profile.puzzleRating')} value={data ? fmt.int(data.rating) : undefined} />
           <RatingBlock to="/league" label={t('profile.leagueRating')} value={leagueValue} sub={leagueSub} />
