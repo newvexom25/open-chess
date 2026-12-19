@@ -76,7 +76,7 @@ export default function SettingsPage() {
               options={[
                 { value: 'classic', label: 'Classic' },
                 { value: 'premium', label: 'Premium · Black & Gold' },
-                { value: 'premium-white', label: 'Premium White · White & Gold' },
+                { value: 'premium-blue', label: 'Premium Blue · Blue & Gold' },
               ]}
             />
             <p className="mt-1 text-xs text-fg-3">Changes the app background, panels, buttons and accent colours. Your board-square and piece choices stay independent.</p>
