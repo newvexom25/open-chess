@@ -1,33 +1,75 @@
 /**
- * A UCI engine in a Web Worker, line by line: what Stockfish (engine.ts) and Fairy-Stockfish
- * (variants/fairyEngine.ts) have in common. Once the worker crashes, fails to load or is
- * terminated, everything waiting on it rejects and every later wait rejects at once.
+ * A UCI engine transport shared by browser Workers and native Android processes.
+ * Once a transport crashes or is terminated, every pending wait rejects.
  */
-/** UCI engines may legally pad output lines with whitespace; normalize before matching protocol tokens. */
+import { NativeEngine } from './nativeEngine'
+
 export function normalizeUciLine(data: unknown): string {
   return (typeof data === 'string' ? data : String(data)).trim()
 }
 
+type WorkerTransport = {
+  onmessage: ((event: MessageEvent) => void) | null
+  onerror: ((event: ErrorEvent) => void) | null
+  onmessageerror: (() => void) | null
+  postMessage(message: unknown): void
+  terminate(): void
+}
+
+/** Worker-compatible facade over the Capacitor native-process plugin. */
+class NativeEngineWorker implements WorkerTransport {
+  onmessage: ((event: MessageEvent) => void) | null = null
+  onerror: ((event: ErrorEvent) => void) | null = null
+  onmessageerror: (() => void) | null = null
+  private closed = false
+  private listener?: { remove: () => Promise<void> }
+  private ready: Promise<void>
+
+  constructor(private readonly id: string, name: string) {
+    this.ready = (async () => {
+      this.listener = await NativeEngine.addListener('line', (event) => {
+        if (event.id !== this.id || this.closed) return
+        if (event.line !== undefined) this.onmessage?.({ data: event.line } as MessageEvent)
+        if (event.exit && !this.closed) this.onerror?.({ message: `${name} process exited unexpectedly`, preventDefault() {} } as ErrorEvent)
+      })
+      await NativeEngine.start({ id: this.id })
+    })().catch((cause: unknown) => {
+      if (this.closed) return
+      const message = cause instanceof Error ? cause.message : String(cause)
+      this.onerror?.({ message, preventDefault() {} } as ErrorEvent)
+    })
+  }
+
+  postMessage(message: unknown) {
+    if (this.closed) throw new Error('Native engine has stopped')
+    void this.ready.then(() => NativeEngine.send({ id: this.id, command: String(message) })).catch((cause: unknown) => {
+      if (this.closed) return
+      const message = cause instanceof Error ? cause.message : String(cause)
+      this.onerror?.({ message, preventDefault() {} } as ErrorEvent)
+    })
+  }
+
+  terminate() {
+    if (this.closed) return
+    this.closed = true
+    void NativeEngine.stop({ id: this.id }).catch(() => undefined)
+    void this.listener?.remove()
+  }
+}
+
 export class UciWorker {
-  private worker: Worker
+  private worker: WorkerTransport
   private listeners = new Set<(line: string) => void>()
-  /** rejecters of every promise waiting on the worker, failed together if it dies */
   private pending = new Set<(err: Error) => void>()
   private error: Error | null = null
 
-  /**
-   * `name` goes into the load error; `onFail` hears of a crash even when nothing is waiting
-   * (it is not called for `terminate`).
-   */
-  constructor(
-    url: string,
-    name: string,
-    private readonly onFail?: (err: Error) => void,
-  ) {
-    this.worker = new Worker(url)
+  constructor(url: string, name: string, private readonly onFail?: (err: Error) => void) {
+    this.worker = url.startsWith('native-engine://')
+      ? new NativeEngineWorker(url.slice('native-engine://'.length), name)
+      : new Worker(url) as unknown as WorkerTransport
     this.worker.onmessage = (e: MessageEvent) => {
       const line = normalizeUciLine(e.data)
-      for (const l of this.listeners) l(line)
+      for (const listener of this.listeners) listener(line)
     }
     this.worker.onerror = (e: ErrorEvent) => {
       e.preventDefault()
@@ -40,12 +82,8 @@ export class UciWorker {
     }
   }
 
-  /** Set once the worker has crashed, failed to load or been terminated. */
-  get failed(): Error | null {
-    return this.error
-  }
+  get failed(): Error | null { return this.error }
 
-  /** Rejects everything waiting; false when it had already failed. */
   fail(err: Error): boolean {
     if (this.error) return false
     this.error = err
@@ -55,7 +93,6 @@ export class UciWorker {
     return true
   }
 
-  /** A command, or any other message the engine build understands. */
   post(msg: unknown) {
     if (this.error) throw this.error
     try {
@@ -67,10 +104,6 @@ export class UciWorker {
     }
   }
 
-  /**
-   * Hands every line to `onLine` until it returns true, then resolves with that line; rejects
-   * if the worker dies first, or after `timeoutMs` when given.
-   */
   waitFor(onLine: (line: string) => boolean, timeoutMs?: number, timeoutMessage = 'Engine did not answer'): Promise<string> {
     return new Promise((resolve, reject) => {
       if (this.error) return reject(this.error)
@@ -80,10 +113,10 @@ export class UciWorker {
         this.listeners.delete(fn)
         this.pending.delete(rejectAndClear)
       }
-      const fn = (l: string) => {
-        if (!onLine(l)) return
+      const fn = (line: string) => {
+        if (!onLine(line)) return
         done()
-        resolve(l)
+        resolve(line)
       }
       const rejectAndClear = (err: Error) => {
         clearTimeout(timer)
@@ -100,7 +133,6 @@ export class UciWorker {
     })
   }
 
-  /** Terminates the worker; anything still waiting on it rejects with `err` instead of hanging. */
   terminate(err: Error = new Error('Engine destroyed')) {
     this.fail(err)
     this.worker.terminate()
