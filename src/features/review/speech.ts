@@ -30,7 +30,7 @@ export function speakableSan(san: string): string {
 
 /** Remove SAN tokens from coach narration: the board already shows the move, so speech should explain why. */
 export function speakableChessText(text: string): string {
-  const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
+  const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-hA-H]?[1-8]?x?[a-hA-H][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
   return text
     .replace(sanPattern, '$1')
     .replace(/\\s+([,.;!?])/g, '$1')
