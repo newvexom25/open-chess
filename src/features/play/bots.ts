@@ -291,12 +291,13 @@ export function botById(id: string): Bot | undefined {
 }
 
 /** What a bot id names: a built-in bot, a clone (its row is in the database) or a league rival. */
-export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival } | { kind: 'customEngine'; engineId: string }
+export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival } | { kind: 'customEngine'; engineId: string } | { kind: 'customBot'; customBotId: string }
 
 const CLONE_PREFIX = 'clone-'
 
 /** Reads a bot id; null when it names no bot. */
 export function resolveBot(id: string): BotRef | null {
+  if (id.startsWith('userbot-')) return { kind: 'customBot', customBotId: id.slice('userbot-'.length) }
   if (id.startsWith('custom-')) return { kind: 'customEngine', engineId: id.slice('custom-'.length) }
   if (id.startsWith(CLONE_PREFIX)) return { kind: 'clone', cloneId: id.slice(CLONE_PREFIX.length) }
   const rival = parseRivalId(id)
