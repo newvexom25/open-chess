@@ -54,6 +54,16 @@ const CHALLENGE_MARK: Record<ChallengeKind, Icon> = {
 
 /** Bot portrait on the bot's colour; the expression follows the game through `mood`. */
 export function BotAvatar({ bot, size = 40, mood = 'neutral', className = '' }: { bot: Bot; size?: number; mood?: Mood; className?: string }) {
+  if (bot.avatarImage) {
+    return (
+      <span
+        className={`inline-block shrink-0 overflow-hidden ${className}`}
+        style={{ width: size, height: size, borderRadius: Math.max(6, size * 0.16) }}
+      >
+        <img src={bot.avatarImage} alt={`${bot.name} profile`} width={size} height={size} draggable={false} className="h-full w-full object-cover" />
+      </span>
+    )
+  }
   const face = bot.avatar ?? bot.id
   const src = portrait(face, mood) ?? portrait(face, 'neutral')
   // clones have no portrait: the same initial tile as any other player
