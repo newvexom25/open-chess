@@ -44,6 +44,8 @@ export interface BuildOptions {
   name: string
   /** rebuilding an existing clone keeps its id */
   id?: string
+  /** Optional rating chosen in the bot creator. */
+  elo?: number
 }
 
 function fromRemote(g: RemoteGame, username: string): CloneGame | null {
@@ -151,6 +153,7 @@ export async function buildClone(opts: BuildOptions, engine: Engine, progress: (
     createdAt: Date.now(),
     games: games.length,
     elo,
+    customElo: opts.elo,
     book: buildBook(games),
     errors: counted() ? errors : undefined,
   }
