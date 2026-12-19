@@ -28,8 +28,14 @@ export function speakableSan(san: string): string {
   return spoken
 }
 
-/** Replace SAN tokens in a coach sentence, leaving ordinary prose untouched. */
+/** Remove SAN tokens from coach narration: the board already shows the move, so speech should explain why. */
 export function speakableChessText(text: string): string {
   const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
-  return text.replace(sanPattern, (_match, prefix: string, san: string) => prefix + speakableSan(san))
+  return text
+    .replace(sanPattern, '$1')
+    .replace(/\\s+([,.;!?])/g, '$1')
+    .replace(/([,;:])\\s*([,;:])/g, '$1')
+    .replace(/\\s{2,}/g, ' ')
+    .replace(/^[\\s,;:—-]+|[\\s,;:—-]+$/g, '')
+    .trim()
 }
