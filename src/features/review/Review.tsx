@@ -181,6 +181,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // the best move, a retry or a picked engine line, shown over the viewed move
   const [overlay, dispatch] = useReducer(overlayReducer, NO_OVERLAY)
   const { variation, retry, lineArrow, lineStep } = overlayView(overlay)
+  const [autoPlayingLine, setAutoPlayingLine] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
   // set each render while a line is picked: the board keys step through it instead of the game
   const lineKeys = useRef<((p: number) => boolean) | null>(null)
@@ -199,6 +200,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const switchOverlay = useCallback(
     (action: OverlayAction) => {
       cancelRetry()
+      setAutoPlayingLine(false)
       dispatch(action)
     },
     [cancelRetry],
@@ -343,6 +345,33 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     setPlayed(m?.fen ?? null)
     dispatch({ type: 'step', step: next })
   }
+  const playEngineLine = () => {
+    if (!positionLines?.length) return
+    switchOverlay({ type: 'clear' })
+    dispatch({ type: 'pick', index: 0 })
+    setAutoPlayingLine(true)
+  }
+
+  // Play the top engine continuation on the board, one actual move per second, capped at six plies.
+  useEffect(() => {
+    if (!autoPlayingLine) return
+    if (!pickedLine || lineStep >= Math.min(6, lineLength)) {
+      setAutoPlayingLine(false)
+      return
+    }
+    const timer = setTimeout(() => {
+      const next = lineStep + 1
+      const m = playLine(rules, parsed.fens[at], pickedLine.pv, next).last
+      if (!m) {
+        setAutoPlayingLine(false)
+        return
+      }
+      playMoveSound(m)
+      setPlayed(m.fen)
+      dispatch({ type: 'step', step: next })
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [autoPlayingLine, pickedLine, lineStep, lineLength, rules, parsed.fens, at])
   lineKeys.current = pickedLine
     ? (p) => {
         // ← → step the line (also at the game's ends, where the target ply is clamped); ← from its start leaves it
@@ -666,6 +695,8 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
                 retry={retry}
                 variation={!!variation && !retry}
                 onBest={showBest}
+                onPlayLine={playEngineLine}
+                canPlayLine={!!positionLines?.length}
                 onRetry={retryable ? toggleRetry : undefined}
                 opening={game.opening}
                 variant={variantName}
