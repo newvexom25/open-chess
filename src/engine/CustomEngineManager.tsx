@@ -41,7 +41,7 @@ export function CustomEngineManager() {
     try {
       await test.newGame()
       const result = await test.search(START_FEN, { depth: 1 })
-      if (!result.bestmove) throw new Error('The engine completed its UCI handshake but returned no move.')
+      if (!result.bestmove) throw new Error('The engine completed its protocol handshake but returned no move.')
       const move = parseUci(result.bestmove)
       const legal = new Chess(START_FEN).moves({ verbose: true }).some((m) => m.from === move.from && m.to === move.to && (m.promotion ?? undefined) === move.promotion)
       if (!legal) throw new Error('The engine returned an illegal move.')
@@ -81,11 +81,11 @@ export function CustomEngineManager() {
             {engine.avatarImage ? <img src={engine.avatarImage} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-xl bg-raise text-xl font-extrabold text-fg-2">{engine.name.slice(0, 1).toUpperCase()}</span>}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{engine.name}</span>
-              <span className="block text-sm text-fg-3">Custom UCI engine · Tap to manage</span>
+              <span className="block text-sm text-fg-3">Custom {engine.protocol === 'xboard' ? 'XBoard / CECP' : 'UCI'} engine · Tap to manage</span>
             </span>
             <span className="text-fg-3">›</span>
           </button>
-        )) : <Panel className="p-6 text-center"><Cpu size={30} className="mx-auto mb-2 text-fg-3" /><p className="font-semibold">No engines installed yet</p><p className="mt-1 text-sm text-fg-3">Add a compatible JavaScript UCI engine to use it in games.</p><button className="btn btn-primary mt-4" onClick={() => setAddOpen(true)}><Plus size={18} /> Add engine</button></Panel>}
+        )) : <Panel className="p-6 text-center"><Cpu size={30} className="mx-auto mb-2 text-fg-3" /><p className="font-semibold">No engines installed yet</p><p className="mt-1 text-sm text-fg-3">Add a compatible JavaScript UCI or XBoard engine to use it in games.</p><button className="btn btn-primary mt-4" onClick={() => setAddOpen(true)}><Plus size={18} /> Add engine</button></Panel>}
       </div>
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add an engine">
@@ -105,7 +105,7 @@ export function CustomEngineManager() {
         {selected && <div className="grid gap-4">
           <div className="flex items-center gap-3">
             {selected.avatarImage ? <img src={selected.avatarImage} alt="" className="h-16 w-16 rounded-xl object-cover" /> : <span className="grid h-16 w-16 place-items-center rounded-xl bg-raise text-2xl font-extrabold">{selected.name.slice(0,1).toUpperCase()}</span>}
-            <div><p className="font-bold">{selected.name}</p><p className="text-sm text-fg-3">Local JavaScript UCI worker</p></div>
+            <div><p className="font-bold">{selected.name}</p><p className="text-sm text-fg-3">Local JavaScript {selected.protocol === 'xboard' ? 'XBoard / CECP' : 'UCI'} worker</p></div>
           </div>
           <label className="grid gap-1 text-sm font-semibold">Engine name<input className="field" value={rename} onChange={(e) => setRename(e.target.value)} /></label>
           <button className="btn w-full" disabled={busy || !rename.trim()} onClick={() => void run(() => renameCustomEngine(selected.id, rename))}><PencilSimple size={18} /> Save name</button>
