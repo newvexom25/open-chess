@@ -213,7 +213,7 @@ public class NativeTtsPlugin extends Plugin {
                     config.setSpeed(1.0f);
                     config.setSilenceScale(0.2f);
                     GeneratedAudio audio = tts.generateWithConfigAndCallback(text, config,
-                        samples -> { if (current(token)) emitProgress(0.5); return 1; });
+                        samples -> { if (current(token)) emitProgress(0.5); return current(token) ? 1 : 0; });
                     if (current(token)) play(audio, token);
                     if (current(token)) {
                         emitProgress(1.0);
