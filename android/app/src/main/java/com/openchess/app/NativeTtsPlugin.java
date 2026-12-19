@@ -174,7 +174,7 @@ public class NativeTtsPlugin extends Plugin {
             SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
         int bufferSize = Math.max(minimum > 0 ? minimum : 0, 8192);
         AudioAttributes attributes = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build();
         AudioFormat format = new AudioFormat.Builder()
