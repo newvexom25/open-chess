@@ -39,7 +39,8 @@ import java.util.concurrent.RejectedExecutionException;
 public class NativeTtsPlugin extends Plugin {
     private static final String MODEL_DIR = "kitten-nano-en-v0_1-fp16";
     private static final int SAMPLE_RATE = 24000;
-    private static final long MAX_PREPARED_SAMPLES = 720000L;
+    // Bounded ~24 MB float-sample LRU cache to avoid unbounded native heap growth.
+    private static final long MAX_PREPARED_SAMPLES = 6000000L;
     private final Object lock = new Object();
     private final Object ttsLock = new Object();
     private final Object cacheLock = new Object();
