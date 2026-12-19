@@ -81,7 +81,7 @@ export default function EngineBattle() {
         const thinkMs = Number(thinkingTime)
         let uci: string | null = null
         if (choice.kind === 'clone' && choice.clone) {
-          uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) })
+          uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) }, undefined, Math.random, thinkMs)
         } else if (choice.kind === 'bot') {
           uci = await playAtElo(engine, game.fen(), choice.elo ?? 1000, { startFen: START_FEN, moves: game.history({ verbose: true }) }, undefined, 'balanced', thinkMs)
         } else {
