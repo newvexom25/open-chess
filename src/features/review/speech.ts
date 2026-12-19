@@ -33,7 +33,7 @@ export function normalizeSpeechText(raw: string): string {
   let text = raw.replace(/\s+/g, ' ').trim()
   if (!text) return ''
 
-  const sentenceKey = (value: string) => value.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()
+  const sentenceKey = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   const sentences = text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [text]
   const kept: string[] = []
   for (const sentence of sentences) {
@@ -46,7 +46,7 @@ export function normalizeSpeechText(raw: string): string {
 
   // Keep one copy if the model input itself ends with a phrase repeated several times.
   const words = text.split(/\s+/)
-  const key = (word: string) => word.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}']/gu, '')
+  const key = (word: string) => word.toLocaleLowerCase().replace(/[^\p{L}\p{N}']/gu, '')
   for (let size = 2; size <= Math.min(16, Math.floor(words.length / 2)); size++) {
     const tail = words.slice(-size).map(key)
     if (tail.every((word) => !word)) continue
