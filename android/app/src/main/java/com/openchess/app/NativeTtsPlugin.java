@@ -192,6 +192,8 @@ public class NativeTtsPlugin extends Plugin {
     public void speak(PluginCall call) {
         final String text = call.getString("text", "").trim();
         final int sid = call.getInt("sid", 0);
+        final double requestedSpeed = call.getDouble("speed", 1.0);
+        final float speed = (float) Math.max(0.75, Math.min(1.5, requestedSpeed));
         if (text.isEmpty() || text.length() > 4000) {
             call.reject("Speech text is empty or too long");
             return;
@@ -216,7 +218,7 @@ public class NativeTtsPlugin extends Plugin {
                     if (!current(token)) return;
                     GenerationConfig config = new GenerationConfig();
                     config.setSid(sid);
-                    config.setSpeed(1.0f);
+                    config.setSpeed(speed);
                     config.setSilenceScale(0.2f);
                     GeneratedAudio audio = tts.generateWithConfigAndCallback(text, config,
                         samples -> { if (current(token)) emitProgress(0.5); return current(token) ? 1 : 0; });
