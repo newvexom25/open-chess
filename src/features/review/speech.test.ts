@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSpeechText, speakableChessText, speakableSan } from './speech'
+import { normalizeSpeechText, speakableChessText, speakableSan, splitSpeechSentences } from './speech'
 
 describe('speakableSan', () => {
   it('speaks pawn captures without spelling SAN', () => {
@@ -26,6 +26,18 @@ describe('speakableSan', () => {
   })
   it('removes adjacent duplicate spoken sentences without deleting the next sentence', () => {
     expect(normalizeSpeechText('A clear move. A clear move! The game continues.')).toBe('A clear move. The game continues.')
+  })
+  it('splits multi-sentence narration into one TTS unit per sentence', () => {
+    const narration = 'First idea. Second idea! Third idea? Fourth idea. Fifth idea. Sixth idea. Seventh idea. Eighth idea.'
+    expect(splitSpeechSentences(narration)).toEqual([
+      'First idea.', 'Second idea!', 'Third idea?', 'Fourth idea.',
+      'Fifth idea.', 'Sixth idea.', 'Seventh idea.', 'Eighth idea.',
+    ])
+  })
+  it('removes duplicate sentences before producing individual TTS units', () => {
+    expect(splitSpeechSentences('One clear point. One clear point! Next point.')).toEqual([
+      'One clear point.', 'Next point.',
+    ])
   })
   it('keeps distinct sentences in accented languages', () => {
     expect(normalizeSpeechText('El alfil avanza. El caballo llega.')).toBe('El alfil avanza. El caballo llega.')
