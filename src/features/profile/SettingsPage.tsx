@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Eye, EyeSlash } from '@phosphor-icons/react'
-import { LinkRow, PageHeader, Panel, Segmented, Toggle } from '../../ui/kit'
+import { LinkRow, PageHeader, Panel, Picker, Segmented, Toggle } from '../../ui/kit'
 import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
@@ -144,16 +144,12 @@ export default function SettingsPage() {
           {s.coachVoice && (
             <div className="grid gap-2 py-3">
               <label htmlFor="coach-voice" className="text-sm font-bold text-fg-3">Coach voice</label>
-              <select
-                id="coach-voice"
-                className="field w-full"
-                value={s.coachVoiceId}
-                onChange={(e) => s.set({ coachVoiceId: Number(e.target.value) })}
-              >
-                {COACH_VOICES.map((voice) => (
-                  <option key={voice.id} value={voice.id}>{voice.name} — {voice.detail}</option>
-                ))}
-              </select>
+              <Picker
+                label="Coach voice"
+                value={String(s.coachVoiceId)}
+                onChange={(value) => s.set({ coachVoiceId: Number(value) })}
+                options={COACH_VOICES.map((voice) => ({ value: String(voice.id), label: voice.name, description: voice.detail }))}
+              />
               <button
                 type="button"
                 className="btn w-full"
@@ -175,10 +171,14 @@ export default function SettingsPage() {
         <Panel className="grid gap-4 p-4">
           <div>
             <label htmlFor="review-engine" className="font-semibold">Full game review engine</label>
-            <select id="review-engine" className="field mt-2 w-full" value={s.reviewEngineId ?? ''} onChange={(e) => s.set({ reviewEngineId: e.target.value || null })}>
-              <option value="">Built-in Stockfish</option>
-              {(customEngines ?? []).map((engine) => <option key={engine.id} value={engine.id}>{engine.name}</option>)}
-            </select>
+            <div className="mt-2">
+              <Picker
+                label="Analysis engine"
+                value={s.reviewEngineId ?? ''}
+                onChange={(value) => s.set({ reviewEngineId: value || null })}
+                options={[{ value: '', label: 'Built-in Stockfish' }, ...(customEngines ?? []).map((engine) => ({ value: engine.id, label: engine.name, description: 'Custom UCI engine' }))]}
+              />
+            </div>
             <p className="mt-1 text-sm text-fg-3">Choose which installed engine analyses every position in standard chess game reviews. Variant reviews continue to use their compatible variant engine.</p>
           </div>
           <div>
