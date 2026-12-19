@@ -100,6 +100,8 @@ export interface CustomEngineRow {
   id: string
   name: string
   source: string
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
   createdAt: number
   updatedAt: number
 }
