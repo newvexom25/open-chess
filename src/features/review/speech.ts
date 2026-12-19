@@ -47,7 +47,7 @@ export function normalizeSpeechText(raw: string): string {
   // Keep one copy if the model input itself ends with a phrase repeated several times.
   const words = text.split(/\s+/)
   const key = (word: string) => word.toLowerCase().replace(/[^a-z0-9']/g, '')
-  for (let size = Math.min(16, Math.floor(words.length / 2)); size >= 2; size--) {
+  for (let size = 2; size <= Math.min(16, Math.floor(words.length / 2)); size++) {
     const tail = words.slice(-size).map(key)
     if (tail.every((word) => !word)) continue
     let repeats = 1
