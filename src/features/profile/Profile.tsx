@@ -209,7 +209,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto max-w-4xl pb-8">
-      <PageHeader title={t('profile.title')} />
+      <PageHeader title={profileName.trim() || t('profile.title')} />
       <div className="grid gap-4 px-4 lg:px-6">
         <Panel className="grid gap-3 p-4">
           <SectionTitle>Player profile</SectionTitle>
