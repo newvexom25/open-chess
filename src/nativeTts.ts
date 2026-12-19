@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { normalizeSpeechText, splitSpeechSentences } from './features/review/speech'
+import { groupSpeechSentences, normalizeSpeechText } from './features/review/speech'
 
 interface NativeTtsPlugin {
   speak(options: { text: string; sid: number; speed: number }): Promise<void>
@@ -45,7 +45,7 @@ function speakInBrowser(text: string, lang: string, speed: number): () => void {
 
 export async function prepareCoachText(rawText: string, voiceId = 0, speed = 1): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return
-  const sentences = splitSpeechSentences(rawText)
+  const sentences = groupSpeechSentences(rawText)
   if (!sentences.length) return
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
   // Prepare each sentence as its own cached clip, in order, without a timer between jobs.
@@ -81,7 +81,7 @@ export function speakCoachText(rawText: string, lang: string, voiceId = 0, speed
     return () => undefined
   }
 
-  const sentences = splitSpeechSentences(text).filter((sentence) => sentence.length <= 4000)
+  const sentences = groupSpeechSentences(text).filter((sentence) => sentence.length <= 4000)
   if (!sentences.length) return () => undefined
   const request = speechGeneration
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
