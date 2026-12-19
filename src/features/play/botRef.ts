@@ -1,4 +1,4 @@
-import type { CloneRow, CustomEngineRow } from '../../db/db'
+import type { CloneRow, CustomBotRow, CustomEngineRow } from '../../db/db'
 import { cloneBot } from '../clone/clone'
 import { rivalBot } from '../league/league'
 import type { Bot, BotRef } from './bots'
@@ -8,7 +8,7 @@ import type { Bot, BotRef } from './bots'
  * built from its row. A clone whose row is not given (still loading, or deleted) is no bot. This lives apart
  * from bots.ts because clones and rivals import bots.ts.
  */
-export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | null, bio = '', customEngine?: CustomEngineRow | null): Bot | undefined {
+export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | null, bio = '', customEngine?: CustomEngineRow | null, customBot?: CustomBotRow | null): Bot | undefined {
   if (!ref) return undefined
   if (ref.kind === 'builtin') return ref.bot
   if (ref.kind === 'rival') return rivalBot(ref.rival, bio)
@@ -25,6 +25,18 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
       customEngineId: customEngine.id,
       customEngineSource: customEngine.source,
       avatarImage: customEngine.avatarImage,
+    }
+  }
+  if (ref.kind === 'customBot') {
+    if (!customBot || customBot.id !== ref.customBotId) return undefined
+    return {
+      id: `userbot-${customBot.id}`,
+      name: customBot.name,
+      elo: customBot.elo,
+      group: 'intermediate',
+      hue: 35,
+      style: 'friendly',
+      bio: { es: 'Un bot personalizado con una fuerza elegida por ti.', en: 'A custom opponent with your chosen playing strength.' },
     }
   }
   // another clone's row never stands in for this one
