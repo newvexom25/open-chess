@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -215,25 +216,4 @@ function subscribeMotion(cb: () => void) {
 /** The device's reduced-motion preference, followed live (it can change with a game open). */
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false)
-}
-
-/** Puts the stored settings on <html> before the first render, so a light theme never flashes dark. */
-export function applyInitialDocumentSettings() {
-  const s = useSettings.getState()
-  const theme = s.skin === 'premium-blue' || s.skin === 'premium' ? 'dark' : s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme
-  applyDocumentSettings({ ...s, theme })
-}
-
-export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast' | 'skin'> & { theme: 'dark' | 'light' }) {
-  const root = document.documentElement
-  root.dataset.theme = s.theme
-  root.dataset.skin = s.skin
-  root.dataset.contrast = s.highContrast ? 'high' : 'normal'
-  root.dataset.board = s.board
-  root.dataset.pieces = s.pieces
-  root.lang = s.lang
-  // browser chrome (address bar, PWA title bar) follows the rail colour of the theme, read from styles.css
-  const meta = document.querySelector('meta[name="theme-color"]')
-  const rail = meta && getComputedStyle(root).getPropertyValue('--bg-rail').trim()
-  if (rail) meta.setAttribute('content', rail)
 }
