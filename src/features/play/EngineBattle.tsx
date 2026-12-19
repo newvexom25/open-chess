@@ -8,7 +8,7 @@ import { customEngineWorker } from '../../engine/customEngines'
 import { db, type CloneRow, type CustomEngineRow } from '../../db/db'
 import { BOTS } from '../play/bots'
 import { cloneMove } from '../clone/clone'
-import { START_FEN, parseUci, uciOf } from '../../chess/util'
+import { START_FEN, parseUci } from '../../chess/util'
 import { PageHeader, Panel } from '../../ui/kit'
 
 type PlayerChoice = { id: string; label: string; kind: 'stockfish' | 'bot' | 'clone' | 'custom'; elo?: number; clone?: CloneRow; custom?: CustomEngineRow }
@@ -68,7 +68,6 @@ export default function EngineBattle() {
       if (cancel.current) return
       const game = new Chess()
       const history: string[] = []
-      const uciHistory: string[] = []
       let ply = 0
       while (!cancel.current && !game.isGameOver() && ply < 300) {
         const side = game.turn() === 'w' ? 0 : 1
@@ -77,7 +76,7 @@ export default function EngineBattle() {
         setMessage(`${side === 0 ? 'White' : 'Black'} thinking · ${choice.label}`)
         let uci: string | null = null
         if (choice.kind === 'clone' && choice.clone) {
-          uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: uciHistory })
+          uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) })
         } else {
           const result = await engine.search(game.fen(), { depth: choice.kind === 'stockfish' ? 12 : 10, elo: choice.kind === 'bot' ? choice.elo : undefined })
           uci = result.bestmove
@@ -88,7 +87,6 @@ export default function EngineBattle() {
         const played = game.move({ from: parsed.from, to: parsed.to, promotion: parsed.promotion })
         if (!played) throw new Error(`${choice.label} returned an illegal move.`)
         history.push(played.san)
-        uciHistory.push(uciOf(played))
         ply++
         setFen(game.fen())
         setMoves([...history])
