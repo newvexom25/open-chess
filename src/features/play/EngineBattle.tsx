@@ -1,0 +1,152 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Chess } from 'chess.js'
+import { Cpu, Play, Stop } from '@phosphor-icons/react'
+import { Board } from '../../board/Board'
+import { Engine } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
+import { db, type CloneRow, type CustomEngineRow } from '../../db/db'
+import { BOTS } from '../play/bots'
+import { cloneMove } from '../clone/clone'
+import { START_FEN, parseUci } from '../../chess/util'
+import { PageHeader, Panel } from '../../ui/kit'
+
+type PlayerChoice = { id: string; label: string; kind: 'stockfish' | 'bot' | 'clone' | 'custom'; elo?: number; clone?: CloneRow; custom?: CustomEngineRow }
+type RunningEngine = { engine: Engine; revoke?: () => void }
+
+function makeChoices(clones: CloneRow[], custom: CustomEngineRow[]): PlayerChoice[] {
+  return [
+    { id: 'stockfish', label: 'Stockfish (full strength)', kind: 'stockfish' },
+    ...BOTS.filter((b) => !b.challenge).map((b) => ({ id: `bot:${b.id}`, label: `${b.name} · ${b.elo}`, kind: 'bot' as const, elo: b.elo })),
+    ...clones.map((clone) => ({ id: `clone:${clone.id}`, label: `Clone: ${clone.name}`, kind: 'clone' as const, elo: clone.customElo ?? clone.elo, clone })),
+    ...custom.map((engine) => ({ id: `custom:${engine.id}`, label: `Engine: ${engine.name}`, kind: 'custom' as const, custom: engine })),
+  ]
+}
+
+/** Local automated match runner: either side can be Stockfish, a built-in bot, a clone or an imported UCI engine. */
+export default function EngineBattle() {
+  const clones = useLiveQuery(() => db.clones.toArray(), []) ?? []
+  const custom = useLiveQuery(() => db.customEngines.toArray(), []) ?? []
+  const choices = makeChoices(clones, custom)
+  const [white, setWhite] = useState('stockfish')
+  const [black, setBlack] = useState('bot:ivan')
+  const [fen, setFen] = useState(START_FEN)
+  const [moves, setMoves] = useState<string[]>([])
+  const [running, setRunning] = useState(false)
+  const [message, setMessage] = useState('Choose two opponents and start a match.')
+  const cancel = useRef(false)
+  const engines = useRef<RunningEngine[]>([])
+
+  useEffect(() => () => {
+    cancel.current = true
+    engines.current.forEach(({ engine, revoke }) => { engine.destroy(); revoke?.() })
+    engines.current = []
+  }, [])
+
+  const choiceFor = (id: string) => choices.find((choice) => choice.id === id) ?? choices[0]
+
+  async function start() {
+    if (running) return
+    cancel.current = false
+    setRunning(true)
+    setMoves([])
+    setFen(START_FEN)
+    setMessage('Preparing engines…')
+    const selected = [choiceFor(white), choiceFor(black)]
+    const players: RunningEngine[] = []
+    try {
+      for (const choice of selected) {
+        if (choice.kind === 'custom' && choice.custom) {
+          const worker = customEngineWorker(choice.custom.source)
+          players.push({ engine: new Engine(worker.url, choice.custom.name, true), revoke: worker.revoke })
+        } else {
+          players.push({ engine: new Engine(), })
+        }
+      }
+      engines.current = players
+      await Promise.all(players.map(({ engine }) => engine.newGame()))
+      if (cancel.current) return
+      const game = new Chess()
+      const history: string[] = []
+      let ply = 0
+      while (!cancel.current && !game.isGameOver() && ply < 300) {
+        const side = game.turn() === 'w' ? 0 : 1
+        const choice = selected[side]
+        const engine = players[side].engine
+        setMessage(`${side === 0 ? 'White' : 'Black'} thinking · ${choice.label}`)
+        let uci: string | null = null
+        if (choice.kind === 'clone' && choice.clone) {
+          uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: history.map((san) => {
+            const replay = new Chess()
+            for (const item of history.slice(0, history.indexOf(san) + 1)) replay.move(item)
+            return replay.history({ verbose: true }).at(-1)?.lan ?? ''
+          }).filter(Boolean) })
+        } else {
+          const result = await engine.search(game.fen(), { depth: choice.kind === 'stockfish' ? 12 : 10, elo: choice.kind === 'bot' ? choice.elo : undefined })
+          uci = result.bestmove
+        }
+        if (cancel.current) break
+        if (!uci) break
+        const parsed = parseUci(uci)
+        const played = game.move({ from: parsed.from, to: parsed.to, promotion: parsed.promotion })
+        if (!played) throw new Error(`${choice.label} returned an illegal move.`)
+        history.push(played.san)
+        ply++
+        setFen(game.fen())
+        setMoves([...history])
+      }
+      if (!cancel.current) {
+        const result = game.isCheckmate() ? `${game.turn() === 'w' ? 'Black' : 'White'} wins by checkmate.` : game.isDraw() ? 'Draw.' : 'Match stopped after 300 plies.'
+        setMessage(result)
+      }
+    } catch (error) {
+      if (!cancel.current) setMessage(error instanceof Error ? error.message : 'The match could not run.')
+    } finally {
+      players.forEach(({ engine, revoke }) => { engine.destroy(); revoke?.() })
+      if (engines.current === players) engines.current = []
+      setRunning(false)
+    }
+  }
+
+  function stop() {
+    cancel.current = true
+    engines.current.forEach(({ engine }) => engine.stop())
+    setMessage('Stopping match…')
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl pb-8">
+      <PageHeader title="Engine battles" back="/play" />
+      <div className="grid gap-4 px-4 lg:px-6">
+        <Panel className="grid gap-3 p-4">
+          <p className="text-sm text-fg-3">Watch Stockfish, built-in bots, your saved clones and imported UCI engines play each other automatically.</p>
+          <label className="grid gap-1 text-sm font-semibold">White
+            <select className="field" value={white} disabled={running} onChange={(e) => setWhite(e.target.value)}>
+              {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Black
+            <select className="field" value={black} disabled={running} onChange={(e) => setBlack(e.target.value)}>
+              {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+            </select>
+          </label>
+          <button className="btn btn-primary w-full" onClick={() => void start()} disabled={running || !clones || !custom}>
+            {running ? <><Cpu size={18} className="animate-pulse" /> Match running</> : <><Play size={18} weight="fill" /> Start engine battle</>}
+          </button>
+          {running && <button className="btn w-full" onClick={stop}><Stop size={18} weight="fill" /> Stop match</button>}
+          <p role="status" className="rounded-lg bg-panel-2 p-3 text-sm text-fg-2">{message}</p>
+        </Panel>
+        <Panel className="grid gap-3 p-3 sm:p-4">
+          <Board fen={fen} orientation="w" movable="none" />
+          <div className="max-h-48 overflow-y-auto rounded-lg bg-panel-2 p-3 font-mono text-sm leading-7">
+            {moves.length ? moves.reduce<string[]>((rows, san, index) => {
+              if (index % 2 === 0) rows.push(`${Math.floor(index / 2) + 1}. ${san}`)
+              else rows[rows.length - 1] += `   ${san}`
+              return rows
+            }, []).map((row) => <div key={row}>{row}</div>) : <span className="text-fg-3">Moves will appear here.</span>}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  )
+}
