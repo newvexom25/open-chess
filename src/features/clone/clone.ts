@@ -275,7 +275,7 @@ export function cloneBot(clone: CloneRow, bio: string): Bot {
   return {
     id: `clone-${clone.id}`,
     name: clone.name,
-    elo: clone.elo,
+    elo: clone.customElo ?? clone.elo,
     group: 'clone',
     hue: cloneHue(clone.username),
     style: 'calm',
