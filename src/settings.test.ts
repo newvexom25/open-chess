@@ -38,8 +38,7 @@ describe('saved settings on load', () => {
     const merged = mergeSettings({ pieces: 'gone-set', soundSet: 42, theme: 'sepia', lang: 'de', lichessToken: 'lip_x' }, defaults)
     expect(merged.pieces).toBe(defaults.pieces)
     expect(merged.soundSet).toBe(defaults.soundSet)
-    expect(merged.theme).toBe(defaults.theme)
-    expect(merged.skin).toBe(defaults.skin)
+        expect(merged.skin).toBe(defaults.skin)
     expect(merged.lang).toBe(defaults.lang)
     expect(merged.lichessToken).toBe('lip_x')
     expect(merged.set).toBe(defaults.set)
@@ -51,11 +50,12 @@ describe('saved settings on load', () => {
     expect(mergeSettings({ assist: null, board: 'blue' }, defaults)).toEqual({ ...defaults, board: 'blue' })
   })
 
-  it('new users follow the system theme', () => {
-    expect(defaults.theme).toBe('system')
-    expect(mergeSettings({ theme: 'light' }, defaults).theme).toBe('light')
+  it('uses the app skin as the only theme selector', () => {
+    expect(mergeSettings({ theme: 'dark' }, defaults).skin).toBe('classic')
+    expect(mergeSettings({ skin: 'light' }, defaults).skin).toBe('light')
     expect(mergeSettings({ skin: 'premium' }, defaults).skin).toBe('premium')
     expect(mergeSettings({ skin: 'premium-blue' }, defaults).skin).toBe('premium-blue')
+    expect(mergeSettings({ skin: 'classic' }, defaults).skin).toBe('classic')
   })
 })
 
