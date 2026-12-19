@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, Cpu, Trash, PencilSimple, ImageSquare } from '@phosphor-icons/react'
 import { db } from '../db/db'
-import { customEngineWorker, importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine, saveCustomEngineAvatar } from './customEngines'
-import { ConfirmSheet, Panel, Sheet } from '../ui/kit'
+import { customEngineWorker, importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine, saveCustomEngineAvatar, type CustomEngineProtocol } from './customEngines'
+import { ConfirmSheet, Panel, Picker, Sheet } from '../ui/kit'
 import { Chess } from 'chess.js'
 import { Engine } from './engine'
 import { START_FEN, parseUci } from '../chess/util'
 
-/** Local-only manager for single-file browser UCI workers. */
+/** Local-only manager for self-contained browser JavaScript workers using UCI or XBoard/CECP. */
 export function CustomEngineManager() {
   const engines = useLiveQuery(() => db.customEngines.orderBy('createdAt').toArray(), [])
   const [addOpen, setAddOpen] = useState(false)
@@ -16,6 +16,7 @@ export function CustomEngineManager() {
   const [removeOpen, setRemoveOpen] = useState(false)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
+  const [protocol, setProtocol] = useState<CustomEngineProtocol>('uci')
   const [rename, setRename] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -35,7 +36,7 @@ export function CustomEngineManager() {
   }
 
   async function testEngine(engine: NonNullable<typeof selected>) {
-    const worker = customEngineWorker(engine.source)
+    const worker = customEngineWorker(engine.source, engine.protocol ?? 'uci')
     const test = new Engine(worker.url, engine.name, true)
     try {
       await test.newGame()
@@ -44,7 +45,7 @@ export function CustomEngineManager() {
       const move = parseUci(result.bestmove)
       const legal = new Chess(START_FEN).moves({ verbose: true }).some((m) => m.from === move.from && m.to === move.to && (m.promotion ?? undefined) === move.promotion)
       if (!legal) throw new Error('The engine returned an illegal move.')
-      return `${engine.name} passed: UCI handshake and legal move confirmed.`
+      return `${engine.name} passed: ${engine.protocol === 'xboard' ? 'XBoard-to-UCI' : 'UCI'} handshake and legal move confirmed.`
     } finally {
       test.destroy()
       worker.revoke()
@@ -89,12 +90,13 @@ export function CustomEngineManager() {
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add an engine">
         <div className="grid gap-3">
-          <p className="text-sm text-fg-3">UCI is the common protocol supported by a wide range of chess engines. OpenChess can run a browser-compatible, self-contained JavaScript UCI Worker, including a single-file build that embeds its WebAssembly code. Native .exe/.so binaries, multi-file packages and XBoard/CECP engines need a separate adapter and are not directly supported yet. Imported code runs locally; only install scripts you trust.</p>
+          <p className="text-sm text-fg-3">OpenChess supports self-contained JavaScript Worker engines using UCI or XBoard/CECP. XBoard engines are adapted to the UCI interface and must advertise setboard=1 and support ping. A single-file JavaScript build may embed WebAssembly. Native .exe/.so binaries, raw .wasm files and multi-file packages need a platform-specific loader and cannot run directly in the browser. Imported code runs locally; only install scripts you trust.</p>
+          <Picker label="Engine protocol" value={protocol} onChange={setProtocol} options={[{ value: 'uci', label: 'UCI' }, { value: 'xboard', label: 'XBoard / CECP' }]} />
           <label className="grid gap-1 text-sm font-semibold">Engine name<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" /></label>
           <label className="grid gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
-          <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
+          <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name, protocol); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
           <div className="text-center text-xs font-semibold text-fg-3">OR IMPORT A FILE</div>
-          <label className="btn w-full cursor-pointer">Choose JavaScript file<input type="file" accept=".js,text/javascript,application/javascript" className="sr-only" disabled={busy} onChange={(e) => { const input=e.currentTarget; const file=input.files?.[0]; if(file) void run(async()=>{await importCustomEngineFile(file,name || file.name.replace(/\\.js$/i,'')); setName(''); input.value=''; setAddOpen(false)}) }} /></label>
+          <label className="btn w-full cursor-pointer">Choose JavaScript Worker file<input type="file" accept=".js,text/javascript,application/javascript" className="sr-only" disabled={busy} onChange={(e) => { const input=e.currentTarget; const file=input.files?.[0]; if(file) void run(async()=>{await importCustomEngineFile(file,name || file.name.replace(/\\.js$/i,''),protocol); setName(''); input.value=''; setAddOpen(false)}) }} /></label>
           {message && <p role="status" className="text-sm text-fg-2">{message}</p>}
         </div>
       </Sheet>
