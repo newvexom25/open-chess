@@ -60,6 +60,8 @@ export default function PlayBot() {
   const cloneId = ref?.kind === 'clone' ? ref.cloneId : null
   const customEngineId = ref?.kind === 'customEngine' ? ref.engineId : null
   const customEngine = useLiveQuery(async () => (customEngineId ? await db.customEngines.get(customEngineId) : undefined), [customEngineId])
+  const customBotId = ref?.kind === 'customBot' ? ref.customBotId : null
+  const customBot = useLiveQuery(async () => (customBotId ? await db.customBots.get(customBotId) : undefined), [customBotId])
   // the answer names its clone: one left over from the previous URL is not about this one
   const live = useLiveQuery(async (): Promise<CloneAnswer | undefined> => (cloneId ? { id: cloneId, row: (await db.clones.get(cloneId)) ?? null } : undefined), [cloneId])
   // a clone deleted (or rebuilt) mid-game keeps playing as it was loaded
@@ -69,10 +71,12 @@ export default function PlayBot() {
   const rival = ref?.kind === 'rival' ? ref.rival : null
   const bio = clone ? t('clone.bio', { name: clone.name, count: clone.games }) : rival ? t(`league.bio.${rivalProfile(rival.seed).style}`) : ''
   // one Bot per clone row, so the game's effects do not restart on every render
-  const bot = useMemo(() => botFromRef(ref, clone, bio, customEngine) ?? botById('ivan')!, [clone, bio, ref, customEngine])
+  const bot = useMemo(() => botFromRef(ref, clone, bio, customEngine, customBot) ?? botById('ivan')!, [clone, bio, ref, customEngine, customBot])
   if (cloneId && clone === undefined) return <BoardScreenSkeleton />
   if (customEngineId && customEngine === undefined) return <BoardScreenSkeleton />
+  if (customBotId && customBot === undefined) return <BoardScreenSkeleton />
   if (customEngineId && !customEngine) return <div className="p-6">This custom engine was removed. <Link to="/settings" className="text-accent underline">Manage engines in Settings</Link>.</div>
+  if (customBotId && !customBot) return <div className="p-6">This custom bot was removed. <Link to="/bots/create" className="text-accent underline">Manage your bots</Link>.</div>
   if (cloneId && !clone)
     return (
       <div className="flex flex-col items-start gap-3 p-6">
