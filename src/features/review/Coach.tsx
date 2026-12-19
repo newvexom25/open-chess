@@ -9,7 +9,7 @@ import type { CoachExplanation, Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
 import { useSettings } from '../../settings'
-import { speakCoachText, stopCoachSpeech } from '../../nativeTts'
+import { prepareCoachText, speakCoachText, stopCoachSpeech } from '../../nativeTts'
 import { speakableChessText } from './speech'
 
 /** The viewed move: its quality, why, and the best move or a retry. */
@@ -25,12 +25,15 @@ export function Coach({
   canPlayLine,
   opening,
   variant,
+  nextSpeech,
 }: {
   move?: MoveReview
   /** named at the start position, where there is no move to judge yet */
   opening?: string
   /** the variant's name, in the opening's place for a variant game */
   variant?: string
+  /** Prepared narration for the next move, when review preloading is enabled. */
+  nextSpeech?: string
   why: Explanation | null
   /** Rich per-move explanation with varied sentences and step-by-step arrows */
   coach?: CoachExplanation | null
@@ -45,6 +48,7 @@ export function Coach({
   const speechEnabled = useSettings((s) => s.coachVoice)
   const speechVoiceId = useSettings((s) => s.coachVoiceId)
   const speechSpeed = useSettings((s) => s.coachSpeed)
+  const speechPreload = useSettings((s) => s.coachPreload)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
@@ -60,6 +64,11 @@ export function Coach({
     }
     return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId, speechSpeed)
   }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, speechSpeed, i18n.language])
+
+  useEffect(() => {
+    if (!speechEnabled || !speechPreload || !nextSpeech) return
+    prepareCoachText(speakableChessText(nextSpeech), speechVoiceId, speechSpeed)
+  }, [speechEnabled, speechPreload, nextSpeech, speechVoiceId, speechSpeed])
 
   if (!move)
     return (
