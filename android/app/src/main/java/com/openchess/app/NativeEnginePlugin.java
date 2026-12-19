@@ -45,9 +45,9 @@ public class NativeEnginePlugin extends Plugin {
         }
         Uri uri = result.getData().getData();
         new Thread(() -> {
-            try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
-                if (input == null) throw new IOException("Could not read the selected archive.");
-                call.resolve(installArchive(input));
+            try (InputStream raw = getContext().getContentResolver().openInputStream(uri)) {
+                if (raw == null) throw new IOException("Could not read the selected archive.");
+                call.resolve(installArchive(new LimitedInputStream(raw, 150L * 1024L * 1024L)));
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? "Could not install this Stockfish archive." : e.getMessage(), e);
             }
@@ -226,10 +226,18 @@ public class NativeEnginePlugin extends Plugin {
             return value;
         }
         @Override public int read(byte[] bytes, int offset, int length) throws IOException {
+            if (length == 0) return 0;
             if (remaining <= 0) throw new IOException("The archive exceeds the extraction safety limit.");
             int count = super.read(bytes, offset, (int)Math.min(length, remaining));
             if (count > 0) remaining -= count;
             return count;
+        }
+        @Override public long skip(long amount) throws IOException {
+            if (amount <= 0) return 0;
+            long allowed = Math.min(amount, remaining);
+            long skipped = super.skip(allowed);
+            remaining -= skipped;
+            return skipped;
         }
     }
 
@@ -314,7 +322,7 @@ public class NativeEnginePlugin extends Plugin {
         Process process = processes.remove(id);
         if (process != null) {
             try { Thread.sleep(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            if (process.isAlive()) process.destroy();
+            try { process.exitValue(); } catch (IllegalThreadStateException stillRunning) { process.destroy(); }
             try { process.waitFor(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); process.destroy(); }
         }
     }
