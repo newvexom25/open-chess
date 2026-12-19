@@ -44,6 +44,8 @@ export interface Bot {
   /** source for a locally installed single-file UCI worker */
   customEngineSource?: string
   customEngineId?: string
+  /** User-selected portrait for a locally installed engine. */
+  avatarImage?: string
 }
 
 /** The bot's name in the given language. */
