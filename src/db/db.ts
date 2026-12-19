@@ -100,6 +100,8 @@ export interface CustomEngineRow {
   id: string
   name: string
   source: string
+  /** Engine protocol spoken by the imported Worker; older rows default to UCI. */
+  protocol?: 'uci' | 'xboard'
   /** Optional user-selected portrait stored locally as a compact data URL. */
   avatarImage?: string
   createdAt: number
