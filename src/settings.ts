@@ -53,6 +53,8 @@ export interface Settings {
   coachSpeed: number
   /** Pre-generate the next review narration while the current explanation is playing. */
   coachPreload: boolean
+  /** Pre-generate every move's review narration after Stockfish analysis completes. */
+  coachPreloadAll: boolean
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -102,6 +104,7 @@ export const useSettings = create<Settings>()(
       coachVoiceId: 0,
       coachSpeed: 1,
       coachPreload: false,
+      coachPreloadAll: false,
       soundSet: 'wood',
       coords: true,
       showDests: true,
