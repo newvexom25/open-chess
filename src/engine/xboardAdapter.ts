@@ -12,7 +12,6 @@ const child = new Worker(childUrl);
 URL.revokeObjectURL(childUrl);
 
 const features = Object.create(null);
-let handshaking = false;
 let readyPing = null;
 let pingId = 0;
 let searching = false;
@@ -41,7 +40,6 @@ child.onmessage = (event) => {
   if (line.startsWith('feature ')) {
     parseFeatures(line);
     if (/\\bdone=1\\b/.test(line)) {
-      handshaking = false;
       usermove = features.usermove === '1';
       send('uciok');
     }
@@ -75,7 +73,6 @@ self.onmessage = (event) => {
   if (!input) return;
 
   if (input === 'uci') {
-    handshaking = true;
     command('xboard');
     command('protover 2');
     return;
