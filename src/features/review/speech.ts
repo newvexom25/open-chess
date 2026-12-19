@@ -83,10 +83,15 @@ export function groupSpeechSentences(raw: string, maxChars = 3200): string[] {
     if (sentence.length > limit) {
       if (current) groups.push(current)
       current = ''
-      // Keep oversized sentences intact only when the native plugin can accept them.
-      for (let offset = 0; offset < sentence.length; offset += limit) {
-        groups.push(sentence.slice(offset, offset + limit))
+      // Split unusually long sentences on word boundaries, never through a word.
+      let remainder = sentence
+      while (remainder.length > limit) {
+        let cut = remainder.lastIndexOf(' ', limit)
+        if (cut < 1) cut = limit
+        groups.push(remainder.slice(0, cut).trim())
+        remainder = remainder.slice(cut).trim()
       }
+      current = remainder
       continue
     }
     if (current && current.length + 1 + sentence.length > limit) {
