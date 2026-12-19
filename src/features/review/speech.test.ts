@@ -27,4 +27,7 @@ describe('speakableSan', () => {
   it('removes adjacent duplicate spoken sentences without deleting the next sentence', () => {
     expect(normalizeSpeechText('A clear move. A clear move! The game continues.')).toBe('A clear move. The game continues.')
   })
+  it('keeps distinct sentences in accented languages', () => {
+    expect(normalizeSpeechText('El alfil avanza. El caballo llega.')).toBe('El alfil avanza. El caballo llega.')
+  })
 })
