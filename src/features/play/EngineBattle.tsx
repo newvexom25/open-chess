@@ -6,7 +6,7 @@ import { Board } from '../../board/Board'
 import { Engine } from '../../engine/engine'
 import { customEngineWorker } from '../../engine/customEngines'
 import { db, type CloneRow, type CustomEngineRow } from '../../db/db'
-import { BOTS } from '../play/bots'
+import { BOTS, playAtElo } from '../play/bots'
 import { cloneMove } from '../clone/clone'
 import { START_FEN, parseUci } from '../../chess/util'
 import { PageHeader, Panel } from '../../ui/kit'
@@ -77,8 +77,10 @@ export default function EngineBattle() {
         let uci: string | null = null
         if (choice.kind === 'clone' && choice.clone) {
           uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) })
+        } else if (choice.kind === 'bot') {
+          uci = await playAtElo(engine, game.fen(), choice.elo ?? 1000, { startFen: START_FEN, moves: game.history({ verbose: true }) })
         } else {
-          const result = await engine.search(game.fen(), { depth: choice.kind === 'stockfish' ? 12 : 10, elo: choice.kind === 'bot' ? choice.elo : undefined })
+          const result = await engine.search(game.fen(), { depth: 12 })
           uci = result.bestmove
         }
         if (cancel.current) break
