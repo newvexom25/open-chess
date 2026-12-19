@@ -115,6 +115,8 @@ export interface CloneRow {
   createdAt: number
   games: number
   elo: number
+  /** Optional user-selected playing rating; defaults to the source player's estimated rating. */
+  customElo?: number
   /** EPD of a position where the player was to move → UCI → times played */
   book: Record<string, Record<string, number>>
   /** errors per phase; missing when no game could be analysed */
