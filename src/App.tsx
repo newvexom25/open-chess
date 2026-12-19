@@ -8,7 +8,7 @@ import { Layout } from './ui/Layout'
 import { UpdateBanner } from './ui/UpdateBanner'
 import { requestPersistentStorage } from './ui/files'
 import { Toaster, closeTopOverlay, toast } from './ui/kit'
-import { applyDocumentSettings, useResolvedTheme, useSettings } from './settings'
+import { applyDocumentSettings, themeForSkin, useSettings } from './settings'
 import { startSync } from './sync/sync'
 import { preloadSounds } from './chess/sounds'
 import { onShare, useSharedPgn } from './features/import/shared'
@@ -46,9 +46,8 @@ function SharedGame() {
 }
 
 export function App() {
-  const theme = useResolvedTheme()
   const skin = useSettings((s) => s.skin)
-  const displayTheme = skin === 'premium-blue' || skin === 'premium' ? 'dark' : theme
+  const displayTheme = themeForSkin(skin)
   const board = useSettings((s) => s.board)
   const lang = useSettings((s) => s.lang)
   const pieces = useSettings((s) => s.pieces)
