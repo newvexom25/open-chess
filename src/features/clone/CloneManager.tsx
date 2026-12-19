@@ -35,6 +35,7 @@ export default function CloneManager() {
   /** what failed; `retry` repeats the build that failed */
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null)
   const [removing, setRemoving] = useState<CloneRow | null>(null)
+  const [view, setView] = useState<'create' | 'list'>('create')
   const abort = useRef<AbortController | null>(null)
   /** how far the build had got, so a failure is blamed on the right step */
   const step = useRef<BuildProgress['step']>('download')
@@ -104,7 +105,8 @@ export default function CloneManager() {
     <div className="mx-auto max-w-3xl pb-8">
       <PageHeader title={t('clone.title')} back="/play?tab=clones" />
       <div className="grid gap-4 px-4 lg:px-6">
-        <Panel className="p-4">
+        <Segmented value={view} onChange={setView} options={[{ value: 'create', label: t('clone.create') }, { value: 'list', label: t('clone.yours') }]} />
+        {view === 'create' && <Panel className="p-4">
           {/* a form, so Enter in the username field creates the clone */}
           <form
             className="space-y-4"
@@ -176,9 +178,9 @@ export default function CloneManager() {
             {error && <ErrorNotice text={error.text} onRetry={error.retry} />}
             <p className="text-xs text-fg-3">{t('clone.note')}</p>
           </form>
-        </Panel>
+        </Panel>}
 
-        <section>
+        {view === 'list' && <section>
           <SectionTitle className="mb-2">{t('clone.yours')}</SectionTitle>
           {clones && clones.length === 0 ? (
             <Panel>
@@ -199,7 +201,7 @@ export default function CloneManager() {
               ))}
             </div>
           )}
-        </section>
+        </section>}
       </div>
       {replaceSheet}
       <ConfirmSheet
