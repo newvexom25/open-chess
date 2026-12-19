@@ -42,6 +42,8 @@ import { ReviewActions, Summary } from './Summary'
 import { Coach, coachSentence, describeWhy } from './Coach'
 import { moveNumberLabel } from './moveNumber'
 import { spokenSan } from '../../board/speech'
+import { prepareCoachText } from '../../nativeTts'
+import { speakableChessText } from './speech'
 import { EngineLines } from './EngineLines'
 import { MoveNav, NAV_ICON, NavButton } from '../analysis/MoveNav'
 import { variantById } from '../variants/catalog'
@@ -160,6 +162,9 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
   const coachVoice = useSettings((s) => s.coachVoice)
+  const coachVoiceId = useSettings((s) => s.coachVoiceId)
+  const coachSpeed = useSettings((s) => s.coachSpeed)
+  const coachPreloadAll = useSettings((s) => s.coachPreloadAll)
   const setSettings = useSettings((s) => s.set)
   const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const { parsed, rules } = source
@@ -297,6 +302,27 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
       return { why, coach }
     })
   }, [review, parsed.fens, variant, moveRatingExplanation, t])
+
+  // Coach text is created once Stockfish has completed its review. Prepare each line in
+  // order so native synthesis stays bounded and never runs a parallel generation queue.
+  useEffect(() => {
+    if (!coachPreloadAll || !coachVoice || !review || variant || !/^en(?:-|$)/i.test(i18n.language)) return
+    let cancelled = false
+    const prepareAll = async () => {
+      for (let index = 0; index < review.moves.length && !cancelled; index++) {
+        const move = review.moves[index]
+        if (move.quality === 'book') continue
+        const headline = coachSentence(move, null, move.san, t)
+        const explanation = preparedCoach[index]?.coach?.text
+        const line = speakableChessText(explanation ? `${headline}. ${explanation}` : headline)
+        if (!line) continue
+        try { await prepareCoachText(line, coachVoiceId, coachSpeed) } catch { /* continue with remaining moves */ }
+      }
+    }
+    void prepareAll()
+    return () => { cancelled = true }
+  }, [coachPreloadAll, coachVoice, coachVoiceId, coachSpeed, review, preparedCoach, variant, i18n.language, t])
+
   const why = at > 0 ? preparedCoach[at - 1]?.why ?? null : null
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
@@ -801,6 +827,7 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
             <div className="divide-y divide-line px-4">
               <Toggle checked={moveRatingExplanation} onChange={(v) => setSettings({ moveRatingExplanation: v })} label="Move-rating explanations" />
               <Toggle checked={coachVoice} onChange={(v) => setSettings({ coachVoice: v })} label="Text-to-speech" />
+              <Toggle checked={coachPreloadAll} onChange={(v) => setSettings({ coachPreloadAll: v, ...(v ? { coachPreload: false } : {}) })} label="Preload all review audio (Android, English)" />
             </div>
           </Sheet>
           <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('review.more')}>
