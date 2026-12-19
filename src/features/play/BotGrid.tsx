@@ -13,14 +13,17 @@ import { STANDARD_BOTS, STANDARD_GROUPS } from './standardBots'
 export const pickedClass = (picked: boolean) => (picked ? 'bg-raise-2 ring-2 ring-accent' : 'hover:bg-raise')
 
 /** The bots by group, each with its portrait and rating: where a game picks its opponent. */
-export function BotGrid({ selected, onSelect, customBots }: { selected: Bot; onSelect: (bot: Bot) => void; customBots: Bot[] }) {
+export function BotGrid({ selected, onSelect, customBots, createdBots = [] }: { selected: Bot; onSelect: (bot: Bot) => void; customBots: Bot[]; createdBots?: Bot[] }) {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
   const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
   return (
     // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
-      <Link to="/clones" className="btn btn-primary col-span-2 w-full"><Plus size={18} weight="bold" /> Create your own bot</Link>
+      <div className="col-span-2 grid grid-cols-2 gap-2">
+        <Link to="/bots/create" className="btn btn-primary min-w-0"><Plus size={18} weight="bold" /> Create your bot</Link>
+        <Link to="/clones" className="btn min-w-0"><Plus size={18} weight="bold" /> Clone a player</Link>
+      </div>
       {STANDARD_GROUPS.map((g) => (
         <div key={g} className="min-w-0">
           <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">{t(`bots.group.${g}`)}</h2>
@@ -42,6 +45,26 @@ export function BotGrid({ selected, onSelect, customBots }: { selected: Bot; onS
           </div>
         </div>
       ))}
+      {createdBots.length > 0 && (
+        <section className="col-span-2 min-w-0">
+          <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">Your bots</h2>
+          <div className="grid grid-cols-3 gap-1">
+            {createdBots.map((b) => (
+              <button
+                key={b.id}
+                onClick={() => onSelect(b)}
+                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${pickedClass(b.id === selected.id)}`}
+                aria-pressed={b.id === selected.id}
+              >
+                <BotAvatar bot={b} size={40} />
+                <span className="w-full truncate text-center text-xs font-semibold">{b.name}</span>
+                <span className="tabular -mt-1 text-xs text-fg-3">{b.elo}</span>
+              </button>
+            ))}
+          </div>
+          <Link to="/bots/create" className="btn mt-2 w-full">Manage your bots</Link>
+        </section>
+      )}
     </div>
   )
 }
