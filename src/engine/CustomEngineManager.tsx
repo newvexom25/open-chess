@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
-import { customEngineWorker, importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine } from './customEngines'
+import { customEngineWorker, importCustomEngineFile, importCustomEngineUrl, removeCustomEngine, renameCustomEngine, saveCustomEngineAvatar } from './customEngines'
 import { Panel } from '../ui/kit'
 import { Chess } from 'chess.js'
 import { Engine } from './engine'
@@ -78,6 +78,40 @@ export function CustomEngineManager() {
         <h3 className="text-sm font-bold text-fg-3">Installed engines ({engines?.length ?? 0})</h3>
         {engines?.length ? engines.map((engine) => (
           <div key={engine.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-panel-2 p-2">
+            <div className="flex items-center gap-2">
+              {engine.avatarImage ? (
+                <img src={engine.avatarImage} alt={engine.name + ' profile'} className="h-12 w-12 rounded-lg object-cover" />
+              ) : (
+                <span className="grid h-12 w-12 place-items-center rounded-lg bg-panel text-xl font-bold text-fg-3">{engine.name.slice(0, 1).toUpperCase()}</span>
+              )}
+              <label className="btn cursor-pointer">
+                {engine.avatarImage ? 'Change picture' : 'Add picture'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const input = e.currentTarget
+                    const file = input.files?.[0]
+                    if (!file) return
+                    void run(async () => {
+                      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Choose a PNG, JPEG or WebP image.')
+                      if (file.size > 650 * 1024) throw new Error('Choose an image smaller than 650 KB.')
+                      const avatarImage = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader()
+                        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read this picture.'))
+                        reader.onerror = () => reject(new Error('Could not read this picture.'))
+                        reader.readAsDataURL(file)
+                      })
+                      await saveCustomEngineAvatar(engine.id, avatarImage)
+                      input.value = ''
+                    })
+                  }}
+                />
+              </label>
+              {engine.avatarImage && <button className="btn btn-ghost" disabled={busy} onClick={() => void run(() => saveCustomEngineAvatar(engine.id, undefined))}>Remove picture</button>}
+            </div>
             <input
               aria-label="Engine name"
               className="field min-w-0 flex-1"
