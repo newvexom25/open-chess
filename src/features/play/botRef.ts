@@ -21,7 +21,9 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
       group: 'engine',
       hue: 140,
       style: 'machine',
-      bio: { es: 'Motor UCI personalizado instalado localmente.', en: 'Custom UCI engine installed locally.' },
+      bio: customEngine.protocol === 'xboard'
+        ? { es: 'Motor XBoard / CECP instalado localmente.', en: 'Custom XBoard / CECP engine installed locally.' }
+        : { es: 'Motor UCI personalizado instalado localmente.', en: 'Custom UCI engine installed locally.' },
       customEngineId: customEngine.id,
       customEngineSource: customEngine.source,
       customEngineProtocol: customEngine.protocol ?? 'uci',
