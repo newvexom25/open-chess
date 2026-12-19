@@ -27,7 +27,7 @@ export function detectLang(prefs: readonly string[] = typeof navigator === 'unde
 export type ThemeChoice = 'system' | 'dark' | 'light'
 
 /** App-wide visual palette, independent of the selected chessboard colours. */
-export const APP_SKINS = ['classic', 'premium', 'premium-white'] as const
+export const APP_SKINS = ['classic', 'premium', 'premium-blue'] as const
 export type AppSkin = (typeof APP_SKINS)[number]
 
 /** The board colours; each one's squares are set in styles.css under [data-board]. */
@@ -217,7 +217,7 @@ export function usePrefersReducedMotion(): boolean {
 /** Puts the stored settings on <html> before the first render, so a light theme never flashes dark. */
 export function applyInitialDocumentSettings() {
   const s = useSettings.getState()
-  const theme = s.skin === 'premium-white' ? 'light' : s.skin === 'premium' ? 'dark' : s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme
+  const theme = s.skin === 'premium-blue' ? 'light' : s.skin === 'premium' ? 'dark' : s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme
   applyDocumentSettings({ ...s, theme })
 }
 
