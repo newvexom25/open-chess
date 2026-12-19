@@ -48,11 +48,18 @@ public class NativeEnginePlugin extends Plugin {
                 File folder = new File(getContext().getFilesDir(), "engines/" + id);
                 if (!folder.mkdirs() && !folder.isDirectory()) throw new IOException("Could not create engine folder.");
                 File binary = new File(folder, "stockfish");
-                try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
-                    if (input == null) throw new IOException("Could not read the selected archive.");
-                    extractArm64Engine(input, binary);
+                try {
+                    try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
+                        if (input == null) throw new IOException("Could not read the selected archive.");
+                        extractArm64Engine(input, binary);
+                    }
+                    if (!binary.setExecutable(true, true) || !binary.setReadable(true, true) || !binary.setWritable(false, false)) {
+                        throw new IOException("Android could not secure the installed engine executable.");
+                    }
+                } catch (Exception installError) {
+                    deleteTree(folder);
+                    throw installError;
                 }
-                if (!binary.setExecutable(true, true)) throw new IOException("Android could not mark the engine executable.");
                 JSObject out = new JSObject();
                 out.put("id", id);
                 out.put("name", "Stockfish (Android ARM64)");
