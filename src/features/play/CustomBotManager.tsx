@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Play, Plus, Trash } from '@phosphor-icons/react'
 import { db } from '../../db/db'
-import { EmptyState, PageHeader, Panel, toast } from '../../ui/kit'
+import { ConfirmSheet, EmptyState, PageHeader, Panel, toast } from '../../ui/kit'
 
 /** Create and manage named Stockfish opponents at a user-selected Elo. This is not a player clone. */
 export default function CustomBotManager() {
@@ -11,6 +11,7 @@ export default function CustomBotManager() {
   const [name, setName] = useState('')
   const [elo, setElo] = useState('1000')
   const [saving, setSaving] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -33,9 +34,16 @@ export default function CustomBotManager() {
     }
   }
 
-  async function remove(id: string, label: string) {
-    if (!window.confirm(`Delete ${label}? This does not delete any saved games.`)) return
-    await db.customBots.delete(id)
+  async function remove() {
+    if (!pendingDelete) return
+    try {
+      await db.customBots.delete(pendingDelete.id)
+      toast(pendingDelete.name + ' deleted', 'success')
+    } catch {
+      toast('Could not delete this bot.', 'error')
+    } finally {
+      setPendingDelete(null)
+    }
   }
 
   return (
@@ -75,11 +83,19 @@ export default function CustomBotManager() {
                 <p className="tabular text-sm text-fg-3">{bot.elo.toLocaleString()} Elo</p>
               </div>
               <Link to={`/play/bot/userbot-${bot.id}`} className="btn btn-primary" aria-label={`Play against ${bot.name}`}><Play size={18} weight="fill" /></Link>
-              <button type="button" className="btn btn-icon" aria-label={`Delete ${bot.name}`} onClick={() => void remove(bot.id, bot.name)}><Trash size={18} /></button>
+              <button type="button" className="btn btn-icon" aria-label={`Delete ${bot.name}`} onClick={() => setPendingDelete({ id: bot.id, name: bot.name })}><Trash size={18} /></button>
             </Panel>
           ))}
         </section>
         <Link to="/clones" className="btn w-full">Create or manage player clones</Link>
+        <ConfirmSheet
+          open={!!pendingDelete}
+          title="Delete custom bot?"
+          body={pendingDelete ? "Delete " + pendingDelete.name + "? Saved games will be kept." : ""}
+          confirmLabel="Delete"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void remove()}
+        />
       </div>
     </div>
   )
