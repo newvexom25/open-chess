@@ -150,30 +150,30 @@
   --success-strong: #80621b;
   --win-text: #e8c85b;
 }
-:root[data-skin='premium-white'] {
-  color-scheme: light;
-  --bg: #f7f4ea;
-  --bg-rail: #fffdf7;
-  --panel: #fffdf8;
-  --panel-2: #f3eedf;
-  --raise: #eee5cd;
-  --raise-2: #e4d8b5;
-  --line: #d7c89e;
-  --line-strong: #89723a;
-  --text: #211c10;
-  --text-2: #51472f;
-  --text-3: #6b5b35;
-  --accent: #8b6b12;
-  --accent-hi: #a27d16;
-  --accent-lo: #70520a;
-  --on-accent: #fffdf8;
-  --accent-mark: #8b6b12;
-  --success-strong: #70520a;
-  --win-text: #70520a;
-  --loss-text: #a8321f;
+:root[data-skin='premium-blue'] {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --bg-rail: #070d18;
+  --panel: #111c30;
+  --panel-2: #172640;
+  --raise: #203653;
+  --raise-2: #29476b;
+  --line: #304b70;
+  --line-strong: #668bb8;
+  --text: #edf4ff;
+  --text-2: #c1d4ed;
+  --text-3: #91a9c8;
+  --accent: #4c8fe8;
+  --accent-hi: #75adff;
+  --accent-lo: #285caa;
+  --on-accent: #071426;
+  --accent-mark: #e2bd58;
+  --success-strong: #397dce;
+  --win-text: #e2bd58;
+  --loss-text: #ff8b83;
 }
-:root[data-skin='premium-white'][data-contrast='high'] {
-  --text-3: #51472f;
+:root[data-skin='premium-blue'][data-contrast='high'] {
+  --text-3: #c1d4ed;
 }
 
 /* Opt-in: chess.com's green with white text is 2.4:1; these tones reach WCAG AA */
