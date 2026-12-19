@@ -17,11 +17,12 @@ walk(sourceRoot)
 const violations = []
 for (const file of files) {
   const content = readFileSync(file, 'utf8')
-  if (/<\s*select\b/.test(content)) violations.push(relative(sourceRoot, file))
+  const isSharedPicker = relative(sourceRoot, file).replaceAll('\\', '/') === 'ui/kit/Picker.tsx'
+  if (/<\s*select\b/.test(content) && !isSharedPicker) violations.push(relative(sourceRoot, file))
 }
 if (violations.length) {
   console.error('Use the shared Picker component instead of native HTML select menus:')
   for (const file of violations) console.error('  - ' + file)
   process.exit(1)
 }
-console.log('Picker rule passed: no native HTML select menus found in app source.')
+console.log('Picker rule passed: Android native selects are limited to the shared Picker component.')
