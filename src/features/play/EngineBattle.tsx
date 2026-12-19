@@ -83,7 +83,7 @@ export default function EngineBattle() {
         if (choice.kind === 'clone' && choice.clone) {
           uci = await cloneMove(choice.clone, engine, game.fen(), { startFen: START_FEN, moves: game.history({ verbose: true }) })
         } else if (choice.kind === 'bot') {
-          uci = await playAtElo(engine, game.fen(), choice.elo ?? 1000, { startFen: START_FEN, moves: game.history({ verbose: true }) })
+          uci = await playAtElo(engine, game.fen(), choice.elo ?? 1000, { startFen: START_FEN, moves: game.history({ verbose: true }) }, undefined, 'balanced', thinkMs)
         } else {
           const history = game.history({ verbose: true }).map((move) => `${move.from}${move.to}${move.promotion ?? ''}`)
           const result = await engine.search(game.fen(), {
