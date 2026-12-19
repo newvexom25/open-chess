@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { speakableChessText, speakableSan } from './speech'
+import { normalizeSpeechText, speakableChessText, speakableSan } from './speech'
 
 describe('speakableSan', () => {
   it('speaks pawn captures without spelling SAN', () => {
@@ -19,5 +19,12 @@ describe('speakableSan', () => {
     expect(speakableChessText('Brilliant! QxF4 finds a winning tactic.')).toBe('Brilliant! finds a winning tactic.')
     expect(speakableChessText('You played fxd1 and won material.')).toBe('You played and won material.')
     expect(speakableChessText('Move Nbd2 — the knight protects the center.')).toBe('Move — the knight protects the center.')
+  })
+  it('collapses repeated trailing phrases before speech synthesis', () => {
+    const repeated = Array(8).fill('one idea at a time').join(' ')
+    expect(normalizeSpeechText('Here is the point: ' + repeated)).toBe('Here is the point: one idea at a time')
+  })
+  it('removes adjacent duplicate spoken sentences without deleting the next sentence', () => {
+    expect(normalizeSpeechText('A clear move. A clear move! The game continues.')).toBe('A clear move. The game continues.')
   })
 })
