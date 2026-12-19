@@ -55,7 +55,7 @@ describe('saved settings on load', () => {
     expect(defaults.theme).toBe('system')
     expect(mergeSettings({ theme: 'light' }, defaults).theme).toBe('light')
     expect(mergeSettings({ skin: 'premium' }, defaults).skin).toBe('premium')
-    expect(mergeSettings({ skin: 'premium-white' }, defaults).skin).toBe('premium-white')
+    expect(mergeSettings({ skin: 'premium-blue' }, defaults).skin).toBe('premium-blue')
   })
 })
 
