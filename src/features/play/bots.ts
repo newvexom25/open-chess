@@ -41,8 +41,10 @@ export interface Bot {
   league?: { seed: number; elo: number }
   /** how long it pauses over a move, against the usual (1) */
   tempo?: number
-  /** source for a locally installed single-file UCI worker */
+  /** source for a locally installed single-file browser Worker engine */
   customEngineSource?: string
+  /** Protocol spoken by the worker; defaults to UCI for older saved engines. */
+  customEngineProtocol?: 'uci' | 'xboard'
   customEngineId?: string
   /** User-selected portrait for a locally installed engine. */
   avatarImage?: string
