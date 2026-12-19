@@ -43,18 +43,14 @@ function speakInBrowser(text: string, lang: string, speed: number): () => void {
   }
 }
 
-export function prepareCoachText(rawText: string, voiceId = 0, speed = 1): void {
+export async function prepareCoachText(rawText: string, voiceId = 0, speed = 1): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return
   const text = normalizeSpeechText(rawText)
   if (!text || text.length > 4000) return
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
-  const request = speechGeneration
-  // Let the current utterance enter native synthesis first. The native cache can then
-  // generate this upcoming line while the current audio is playing.
-  window.setTimeout(() => {
-    if (request !== speechGeneration) return
-    void NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) }).catch(() => undefined)
-  }, 250)
+  // Awaiting native synthesis makes full-review preloading a bounded, one-line-at-a-time queue.
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 250))
+  await NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) })
 }
 
 export function stopCoachSpeech(): void {
