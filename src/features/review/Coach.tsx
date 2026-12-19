@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash, Eye } from '@phosphor-icons/react'
 import { QualityIcon } from '../../board/QualityIcon'
 import { formatScore } from '../../engine/engine'
 import { isBestLike, type MoveReview } from './classify'
@@ -21,6 +21,8 @@ export function Coach({
   variation,
   onBest,
   onRetry,
+  onPlayLine,
+  canPlayLine,
   opening,
   variant,
   preparedSpeech,
@@ -39,6 +41,8 @@ export function Coach({
   variation: boolean
   onBest: () => void
   onRetry?: () => void
+  onPlayLine?: () => void
+  canPlayLine?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
@@ -88,6 +92,16 @@ export function Coach({
           {offerBest && !retry && <p className="mt-0.5 text-ui text-fg-2">{t('review.bestWas', { san: move.bestSan })}</p>}
         </div>
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            className="btn px-2 py-1"
+            disabled={!canPlayLine}
+            aria-label="Play up to six engine moves"
+            title="Play up to six engine moves"
+            onClick={onPlayLine}
+          >
+            <Eye size={16} weight="bold" />
+          </button>
           <button
             type="button"
             className="btn px-2 py-1"
