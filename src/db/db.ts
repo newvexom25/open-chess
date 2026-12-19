@@ -123,6 +123,15 @@ export interface CloneRow {
   errors?: Record<'opening' | 'middlegame' | 'endgame', ErrorCounts>
 }
 
+/** A user-created opponent with a chosen playing strength; independent of a player clone. */
+export interface CustomBotRow {
+  id: string
+  name: string
+  elo: number
+  createdAt: number
+  updatedAt: number
+}
+
 /** Small key/value records: ratings, settings, rush records, bot results. */
 export interface KvRow extends SyncRow {
   value: unknown
@@ -136,6 +145,7 @@ export class OpenChessDB extends Dexie {
   kv!: EntityTable<KvRow, 'id'>
   clones!: EntityTable<CloneRow, 'id'>
   customEngines!: EntityTable<CustomEngineRow, 'id'>
+  customBots!: EntityTable<CustomBotRow, 'id'>
 
   constructor() {
     super('open-chess')
@@ -151,6 +161,8 @@ export class OpenChessDB extends Dexie {
     this.version(3).stores({ games: 'id, updatedAt, date, source, externalId, [source+botId]' })
     // Custom UCI engines are local-only: their executable source must never enter account sync.
     this.version(4).stores({ customEngines: 'id, createdAt, updatedAt' })
+    // User-created Elo opponents are local-only, separate from Chess.com/Lichess player clones.
+    this.version(5).stores({ customBots: 'id, createdAt, updatedAt' })
   }
 }
 
