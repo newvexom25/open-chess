@@ -41,25 +41,27 @@ public class NativeEnginePlugin extends Plugin {
             return;
         }
         Uri uri = result.getData().getData();
-        getActivity().runOnUiThread(() -> {});
-        try {
-            String id = UUID.randomUUID().toString();
-            File folder = new File(getContext().getFilesDir(), "engines/" + id);
-            if (!folder.mkdirs() && !folder.isDirectory()) throw new IOException("Could not create engine folder.");
-            File binary = new File(folder, "stockfish");
-            try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
-                if (input == null) throw new IOException("Could not read the selected archive.");
-                extractArm64Engine(input, binary);
+        // Decompressing a large release archive must never block the WebView/UI thread.
+        new Thread(() -> {
+            try {
+                String id = UUID.randomUUID().toString();
+                File folder = new File(getContext().getFilesDir(), "engines/" + id);
+                if (!folder.mkdirs() && !folder.isDirectory()) throw new IOException("Could not create engine folder.");
+                File binary = new File(folder, "stockfish");
+                try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
+                    if (input == null) throw new IOException("Could not read the selected archive.");
+                    extractArm64Engine(input, binary);
+                }
+                if (!binary.setExecutable(true, true)) throw new IOException("Android could not mark the engine executable.");
+                JSObject out = new JSObject();
+                out.put("id", id);
+                out.put("name", "Stockfish (Android ARM64)");
+                out.put("abi", "arm64-v8a");
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Could not install this Stockfish archive." : e.getMessage(), e);
             }
-            if (!binary.setExecutable(true, true)) throw new IOException("Android could not mark the engine executable.");
-            JSObject out = new JSObject();
-            out.put("id", id);
-            out.put("name", "Stockfish (Android ARM64)");
-            out.put("abi", "arm64-v8a");
-            call.resolve(out);
-        } catch (Exception e) {
-            call.reject(e.getMessage() == null ? "Could not install this Stockfish archive." : e.getMessage(), e);
-        }
+        }, "OpenChess-Engine-Install").start();
     }
 
     private void extractArm64Engine(InputStream source, File destination) throws IOException {
@@ -103,9 +105,11 @@ public class NativeEnginePlugin extends Plugin {
                         try (RandomAccessFile elf = new RandomAccessFile(candidate, "r")) {
                             if (elf.readUnsignedByte() != 0x7f || elf.readUnsignedByte() != 'E' || elf.readUnsignedByte() != 'L' || elf.readUnsignedByte() != 'F') throw new IOException("Invalid ELF engine.");
                             int elfClass = elf.readUnsignedByte();
+                            elf.seek(5);
+                            int dataEncoding = elf.readUnsignedByte();
                             elf.seek(18);
-                            int machine = elf.readUnsignedShort();
-                            if (elfClass != 2 || machine != 183) throw new IOException("The archive contains an engine, but it is not a 64-bit ARM (AArch64) executable.");
+                            int machine = elf.readUnsignedByte() | (elf.readUnsignedByte() << 8);
+                            if (elfClass != 2 || dataEncoding != 1 || machine != 183) throw new IOException("The archive contains an engine, but it is not a 64-bit ARM (AArch64) executable.");
                         }
                         if (!candidate.renameTo(destination)) {
                             try (InputStream in = new FileInputStream(candidate); OutputStream out = new FileOutputStream(destination)) {
@@ -165,6 +169,14 @@ public class NativeEnginePlugin extends Plugin {
             Process process = new ProcessBuilder(binary.getAbsolutePath()).directory(binary.getParentFile()).start();
             processes.put(id, process);
             writers.put(id, new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8)));
+            // Drain stderr independently so diagnostics cannot fill the pipe and stall the UCI process.
+            Thread stderrReader = new Thread(() -> {
+                try (BufferedReader err = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+                    while (err.readLine() != null) { /* drained */ }
+                } catch (Exception ignored) {}
+            }, "OpenChess-UCI-stderr-" + id);
+            stderrReader.setDaemon(true);
+            stderrReader.start();
             Thread reader = new Thread(() -> {
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
