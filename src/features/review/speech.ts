@@ -28,14 +28,52 @@ export function speakableSan(san: string): string {
   return spoken
 }
 
+/** Collapse repeated sentences or repeated trailing fragments before sending text to the neural speech model. */
+export function normalizeSpeechText(raw: string): string {
+  let text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) return ''
+
+  const sentenceKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const sentences = text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [text]
+  const kept: string[] = []
+  for (const sentence of sentences) {
+    const current = sentence.trim()
+    if (!current) continue
+    if (kept.length && sentenceKey(kept[kept.length - 1]) === sentenceKey(current)) continue
+    kept.push(current)
+  }
+  text = kept.join(' ')
+
+  // Keep one copy if the model input itself ends with a phrase repeated several times.
+  const words = text.split(/\s+/)
+  const key = (word: string) => word.toLowerCase().replace(/[^a-z0-9']/g, '')
+  for (let size = Math.min(16, Math.floor(words.length / 2)); size >= 2; size--) {
+    const tail = words.slice(-size).map(key)
+    if (tail.every((word) => !word)) continue
+    let repeats = 1
+    while ((repeats + 1) * size <= words.length) {
+      const start = words.length - (repeats + 1) * size
+      const previous = words.slice(start, start + size).map(key)
+      if (!tail.every((word, index) => word === previous[index])) break
+      repeats++
+    }
+    if (repeats > 1) {
+      words.splice(words.length - size * (repeats - 1))
+      break
+    }
+  }
+  return words.join(' ').replace(/\s+([,.;!?])/g, '$1').trim()
+}
+
 /** Remove SAN tokens from coach narration: the board already shows the move, so speech should explain why. */
 export function speakableChessText(text: string): string {
   const sanPattern = /(^|[^A-Za-z0-9])(O-O-O|O-O|[KQRBN]?[a-hA-H]?[1-8]?x?[a-hA-H][1-8](?:=[KQRBN])?[+#]?)(?=$|[^A-Za-z0-9])/g
-  return text
+  const cleaned = text
     .replace(sanPattern, '$1')
     .replace(/\s+([,.;!?])/g, '$1')
     .replace(/([,;:])\s*([,;:])/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s,;:—-]+|[\s,;:—-]+$/g, '')
     .trim()
+  return normalizeSpeechText(cleaned)
 }
