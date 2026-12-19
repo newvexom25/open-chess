@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSpeechText, speakableChessText, speakableSan, splitSpeechSentences } from './speech'
+import { groupSpeechSentences, normalizeSpeechText, speakableChessText, speakableSan, splitSpeechSentences } from './speech'
 
 describe('speakableSan', () => {
   it('speaks pawn captures without spelling SAN', () => {
@@ -38,6 +38,16 @@ describe('speakableSan', () => {
     expect(splitSpeechSentences('One clear point. One clear point! Next point.')).toEqual([
       'One clear point.', 'Next point.',
     ])
+  })
+  it('groups review sentences into bounded clips without losing punctuation or order', () => {
+    expect(groupSpeechSentences('First sentence. Second sentence. Third sentence.', 28)).toEqual([
+      'First sentence.', 'Second sentence.', 'Third sentence.',
+    ])
+  })
+  it('splits an unusually long sentence on word boundaries', () => {
+    const groups = groupSpeechSentences('alpha beta gamma delta epsilon', 12)
+    expect(groups).toEqual(['alpha beta', 'gamma delta', 'epsilon'])
+    expect(groups.join(' ')).toBe('alpha beta gamma delta epsilon')
   })
   it('keeps distinct sentences in accented languages', () => {
     expect(normalizeSpeechText('El alfil avanza. El caballo llega.')).toBe('El alfil avanza. El caballo llega.')
