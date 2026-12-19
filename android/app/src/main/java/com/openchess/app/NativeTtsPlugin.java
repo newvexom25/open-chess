@@ -74,12 +74,12 @@ public class NativeTtsPlugin extends Plugin {
         File model = new File(directory, "model.fp16.onnx");
         File voices = new File(directory, "voices.bin");
         File tokens = new File(directory, "tokens.txt");
-        File espeak = new File(directory, "espeak-ng-data");
-        if (model.isFile() && voices.isFile() && tokens.isFile() && espeak.isDirectory()) return directory;
+        File lexicon = new File(directory, "lexicon-en-us.txt");
+        if (model.isFile() && voices.isFile() && tokens.isFile() && lexicon.isFile()) return directory;
         if (directory.exists()) deleteTree(directory);
         if (!directory.mkdirs()) throw new IllegalStateException("Could not prepare Kitten model files");
         copyAssetTree("models/" + MODEL_DIR, directory);
-        if (!model.isFile() || !voices.isFile() || !tokens.isFile() || !espeak.isDirectory()) {
+        if (!model.isFile() || !voices.isFile() || !tokens.isFile() || !lexicon.isFile()) {
             throw new IllegalStateException("Kitten Nano model package is incomplete");
         }
         return directory;
@@ -94,19 +94,25 @@ public class NativeTtsPlugin extends Plugin {
     private void ensureInitialized() throws Exception {
         if (tts != null) return;
         File dir = ensureModelDirectory();
-        OfflineTtsKittenModelConfig kitten = OfflineTtsKittenModelConfig.builder()
-            .setModel(new File(dir, "model.fp16.onnx").getAbsolutePath())
-            .setVoices(new File(dir, "voices.bin").getAbsolutePath())
-            .setTokens(new File(dir, "tokens.txt").getAbsolutePath())
-            .setDataDir(new File(dir, "espeak-ng-data").getAbsolutePath())
-            .build();
-        OfflineTtsModelConfig model = OfflineTtsModelConfig.builder()
-            .setKitten(kitten)
-            .setNumThreads(Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors())))
-            .setDebug(false)
-            .build();
-        tts = new OfflineTts(OfflineTtsConfig.builder().setModel(model).build());
-        if (tts.getNumSpeakers() != 8) {
+        OfflineTtsKittenModelConfig kitten = new OfflineTtsKittenModelConfig(
+            new File(dir, "model.fp16.onnx").getAbsolutePath(),
+            new File(dir, "voices.bin").getAbsolutePath(),
+            new File(dir, "tokens.txt").getAbsolutePath(),
+            "", 1.0f,
+            new File(dir, "lexicon-en-us.txt").getAbsolutePath());
+        OfflineTtsModelConfig model = new OfflineTtsModelConfig(
+            new OfflineTtsVitsModelConfig(),
+            new OfflineTtsMatchaModelConfig(),
+            new OfflineTtsKokoroModelConfig(),
+            new OfflineTtsZipVoiceModelConfig(),
+            kitten,
+            new OfflineTtsPocketModelConfig(),
+            new OfflineTtsSupertonicModelConfig(),
+            Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors())),
+            false, "cpu");
+        OfflineTtsConfig config = new OfflineTtsConfig(model, "", "", 1, 0.2f);
+        tts = new OfflineTts(null, config);
+        if (tts.numSpeakers() != 8) {
             tts.release();
             tts = null;
             throw new IllegalStateException("Kitten Nano did not expose all eight voices");
@@ -207,7 +213,7 @@ public class NativeTtsPlugin extends Plugin {
                     config.setSpeed(1.0f);
                     config.setSilenceScale(0.2f);
                     GeneratedAudio audio = tts.generateWithConfigAndCallback(text, config,
-                        samples -> { if (current(token)) emitProgress(0.5); });
+                        samples -> { if (current(token)) emitProgress(0.5); return 1; });
                     if (current(token)) play(audio, token);
                     if (current(token)) {
                         emitProgress(1.0);
