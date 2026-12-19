@@ -47,6 +47,14 @@ export interface Settings {
   sound: boolean
   /** Speak move-review explanations automatically. */
   coachVoice: boolean
+  /** Chotu TTS voice index (0-7) used by Android coach narration. */
+  coachVoiceId: number
+  /** Playback/generation speed for coach narration; 1 is the model's normal rate. */
+  coachSpeed: number
+  /** Pre-generate the next review narration while the current explanation is playing. */
+  coachPreload: boolean
+  /** Pre-generate every move's review narration after Stockfish analysis completes. */
+  coachPreloadAll: boolean
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -65,6 +73,10 @@ export interface Settings {
   /** Allow a queue of multiple premoves. */
   multiplePremoves: boolean
   assist: AssistSettings
+  /** Optional display name shown in the player's profile. */
+  profileName: string
+  /** Public chess.com username used to fetch online rating progress. */
+  chessComUsername: string
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
@@ -89,6 +101,10 @@ export const useSettings = create<Settings>()(
       pieces: 'staunty',
       sound: true,
       coachVoice: true,
+      coachVoiceId: 0,
+      coachSpeed: 1,
+      coachPreload: false,
+      coachPreloadAll: false,
       soundSet: 'wood',
       coords: true,
       showDests: true,
@@ -102,13 +118,15 @@ export const useSettings = create<Settings>()(
       premoveEnabled: true,
       multiplePremoves: true,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
+      profileName: '',
+      chessComUsername: '',
       lichessToken: '',
       set: (patch) => set(patch),
     }),
     {
       name: 'oc-settings',
       // v1 added the 'system' theme; older saves need no change, merge validates them all
-      version: 1,
+      version: 2,
       migrate: (persisted) => persisted as Settings,
       merge: (persisted, current) => mergeSettings(persisted, current),
     },
@@ -133,6 +151,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     const key = k as keyof Settings
     const now = current[key]
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
+    if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too

@@ -12,7 +12,9 @@ export function useBotById(id: string | undefined): Bot | undefined {
   const ref = useMemo(() => (id ? resolveBot(id) : null), [id])
   const cloneId = ref?.kind === 'clone' ? ref.cloneId : null
   const engineId = ref?.kind === 'customEngine' ? ref.engineId : null
+  const customBotId = ref?.kind === 'customBot' ? ref.customBotId : null
   const clone = useLiveQuery(async () => (cloneId ? await db.clones.get(cloneId) : undefined), [cloneId])
   const customEngine = useLiveQuery(async () => (engineId ? await db.customEngines.get(engineId) : undefined), [engineId])
-  return useMemo(() => botFromRef(ref, clone, '', customEngine), [ref, clone, customEngine])
+  const customBot = useLiveQuery(async () => (customBotId ? await db.customBots.get(customBotId) : undefined), [customBotId])
+  return useMemo(() => botFromRef(ref, clone, '', customEngine, customBot), [ref, clone, customEngine, customBot])
 }

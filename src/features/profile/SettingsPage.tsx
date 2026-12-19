@@ -1,17 +1,30 @@
 import { useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Eye, EyeSlash } from '@phosphor-icons/react'
-import { LinkRow, PageHeader, Panel, Segmented, Toggle } from '../../ui/kit'
+import { LinkRow, PageHeader, Panel, Picker, Segmented, Toggle } from '../../ui/kit'
 import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
 import { db } from '../../db/db'
+import { speakCoachText } from '../../nativeTts'
 
 const KNIGHTS = import.meta.glob('../../assets/pieces/*/wN.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const KINGS = import.meta.glob('../../assets/pieces/*/bK.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const pieceUrl = (all: Record<string, string>, set: string) => Object.entries(all).find(([k]) => k.includes(`/${set}/`))?.[1]
+
+const COACH_VOICES = [
+  { id: 0, name: 'Voice 1', detail: 'Male · English' },
+  { id: 1, name: 'Voice 2', detail: 'Female · English' },
+  { id: 2, name: 'Voice 3', detail: 'Male · English' },
+  { id: 3, name: 'Voice 4', detail: 'Female · English' },
+  { id: 4, name: 'Voice 5', detail: 'Male · English' },
+  { id: 5, name: 'Voice 6', detail: 'Female · English' },
+  { id: 6, name: 'Voice 7', detail: 'Male · English' },
+  { id: 7, name: 'Voice 8', detail: 'Female · English' },
+] as const
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -129,6 +142,37 @@ export default function SettingsPage() {
             </div>
           )}
           <Toggle checked={s.coachVoice} onChange={(v) => s.set({ coachVoice: v })} label={t('settings.coachVoice')} />
+          {s.coachVoice && (
+            <div className="grid gap-2 py-3">
+              <label htmlFor="coach-voice" className="text-sm font-bold text-fg-3">Coach voice</label>
+              <Picker
+                label="Coach voice"
+                value={String(s.coachVoiceId)}
+                onChange={(value) => s.set({ coachVoiceId: Number(value) })}
+                options={COACH_VOICES.map((voice) => ({ value: String(voice.id), label: voice.name, description: voice.detail }))}
+              />
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={() => speakCoachText('Hello! I will explain your chess moves clearly, one idea at a time.', s.lang, s.coachVoiceId, s.coachSpeed)}
+              >
+                Preview selected voice
+              </button>
+              <label htmlFor="coach-speed" className="flex items-center justify-between text-sm font-semibold text-fg-3">Speech speed <span className="tabular">{s.coachSpeed.toFixed(2)}×</span></label>
+              <input id="coach-speed" type="range" min="0.75" max="1.5" step="0.05" value={s.coachSpeed} onChange={(e) => s.set({ coachSpeed: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
+              <p className="text-xs text-fg-3">1.00× is normal speed. Increase it if the voice sounds too slow.</p>
+              <Toggle checked={s.coachPreload} onChange={(v) => s.set({ coachPreload: v, ...(v ? { coachPreloadAll: false } : {}) })} label="Prepare next voice explanation" hint="Generate only the next move's audio in advance to reduce waiting." />
+              {Capacitor.getPlatform() === 'android' && /^en(?:-|$)/i.test(s.lang) && (
+                <Toggle
+                  checked={s.coachPreloadAll}
+                  onChange={(v) => s.set({ coachPreloadAll: v, ...(v ? { coachPreload: false } : {}) })}
+                  label="Preload all review audio"
+                  hint="After Stockfish finishes reviewing, generate audio for every eligible move in order. Uses additional memory; older audio may be evicted in very long games."
+                />
+              )}
+              <p className="text-xs text-fg-3">Kitten Nano runs offline on your device and includes eight English voices (four male and four female). Speech is currently English-only; it does not use Android's installed Text-to-speech service.</p>
+            </div>
+          )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
           <Toggle checked={s.coords} onChange={(v) => s.set({ coords: v })} label={t('settings.coords')} />
           <Toggle checked={s.showDests} onChange={(v) => s.set({ showDests: v })} label={t('settings.showDests')} />
@@ -140,10 +184,14 @@ export default function SettingsPage() {
         <Panel className="grid gap-4 p-4">
           <div>
             <label htmlFor="review-engine" className="font-semibold">Full game review engine</label>
-            <select id="review-engine" className="field mt-2 w-full" value={s.reviewEngineId ?? ''} onChange={(e) => s.set({ reviewEngineId: e.target.value || null })}>
-              <option value="">Built-in Stockfish</option>
-              {(customEngines ?? []).map((engine) => <option key={engine.id} value={engine.id}>{engine.name}</option>)}
-            </select>
+            <div className="mt-2">
+              <Picker
+                label="Analysis engine"
+                value={s.reviewEngineId ?? ''}
+                onChange={(value) => s.set({ reviewEngineId: value || null })}
+                options={[{ value: '', label: 'Built-in Stockfish' }, ...(customEngines ?? []).map((engine) => ({ value: engine.id, label: engine.name, description: 'Custom UCI engine' }))]}
+              />
+            </div>
             <p className="mt-1 text-sm text-fg-3">Choose which installed engine analyses every position in standard chess game reviews. Variant reviews continue to use their compatible variant engine.</p>
           </div>
           <div>

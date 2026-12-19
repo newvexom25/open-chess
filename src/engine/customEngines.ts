@@ -1,9 +1,11 @@
 import { db, type CustomEngineRow } from '../db/db'
+import { xboardWorkerSource } from './xboardAdapter'
 
 const MAX_ENGINE_BYTES = 12 * 1024 * 1024
 const ENGINE_ID_PREFIX = 'custom-'
 
-export type CustomEngineInput = { name: string; source: string }
+export type CustomEngineProtocol = 'uci' | 'xboard'
+export type CustomEngineInput = { name: string; source: string; protocol?: CustomEngineProtocol }
 
 function cleanName(name: string): string {
   const value = name.trim().slice(0, 48)
@@ -11,14 +13,17 @@ function cleanName(name: string): string {
   return value
 }
 
-function validateSource(source: string): string {
+function validateSource(source: string, protocol: CustomEngineProtocol = 'uci'): string {
   const value = source.replace(/^\uFEFF/, '')
   if (!value.trim()) throw new Error('The engine file is empty.')
   if (new TextEncoder().encode(value).byteLength > MAX_ENGINE_BYTES) {
     throw new Error('This engine is larger than the 12 MB single-file limit.')
   }
-  // This manager accepts browser Worker scripts, not native .exe/.apk files or UCI command-line binaries.
-  if (!/\buci\b/i.test(value)) throw new Error('This file does not look like a UCI engine worker.')
+  // This manager accepts browser Worker scripts, not native .exe/.apk files or command-line binaries.
+  const looksCompatible = protocol === 'xboard'
+    ? /\b(?:xboard|protover|feature)\b/i.test(value)
+    : /\buci\b/i.test(value)
+  if (!looksCompatible) throw new Error(protocol === 'xboard' ? 'This file does not look like an XBoard/CECP engine worker.' : 'This file does not look like a UCI engine worker.')
   return value
 }
 
@@ -26,7 +31,8 @@ export async function addCustomEngine(input: CustomEngineInput): Promise<CustomE
   const row: CustomEngineRow = {
     id: crypto.randomUUID(),
     name: cleanName(input.name),
-    source: validateSource(input.source),
+    source: validateSource(input.source, input.protocol),
+    protocol: input.protocol === 'xboard' ? 'xboard' : 'uci',
     createdAt: Date.now(),
     updatedAt: Date.now(),
   }
@@ -34,13 +40,13 @@ export async function addCustomEngine(input: CustomEngineInput): Promise<CustomE
   return row
 }
 
-export async function importCustomEngineFile(file: File, name = file.name.replace(/\.js$/i, '')) {
-  if (!/\.js$/i.test(file.name)) throw new Error('Choose a single-file JavaScript UCI worker (.js).')
+export async function importCustomEngineFile(file: File, name = file.name.replace(/\.js$/i, ''), protocol: CustomEngineProtocol = 'uci') {
+  if (!/\.js$/i.test(file.name)) throw new Error('Choose a self-contained JavaScript Worker engine (.js).')
   if (file.size > MAX_ENGINE_BYTES) throw new Error('This engine is larger than the 12 MB single-file limit.')
-  return addCustomEngine({ name, source: await file.text() })
+  return addCustomEngine({ name, source: await file.text(), protocol })
 }
 
-export async function importCustomEngineUrl(url: string, name: string) {
+export async function importCustomEngineUrl(url: string, name: string, protocol: CustomEngineProtocol = 'uci') {
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -58,7 +64,14 @@ export async function importCustomEngineUrl(url: string, name: string) {
   const length = Number(response.headers.get('content-length') || 0)
   if (length > MAX_ENGINE_BYTES) throw new Error('This engine is larger than the 12 MB single-file limit.')
   const source = await response.text()
-  return addCustomEngine({ name, source })
+  return addCustomEngine({ name, source, protocol })
+}
+
+export async function saveCustomEngineAvatar(id: string, avatarImage: string | undefined) {
+  if (avatarImage && (!/^data:image\/(png|jpeg|webp);base64,/i.test(avatarImage) || avatarImage.length > 900_000)) {
+    throw new Error('Choose a PNG, JPEG or WebP image smaller than 650 KB.')
+  }
+  await db.customEngines.update(id, { avatarImage, updatedAt: Date.now() })
 }
 
 export async function renameCustomEngine(id: string, name: string) {
@@ -78,7 +91,8 @@ export function customEngineIdFromBotId(id: string) {
 }
 
 /** Each game gets its own Worker URL; revoke it when the Engine is destroyed. */
-export function customEngineWorker(source: string): { url: string; revoke: () => void } {
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+export function customEngineWorker(source: string, protocol: CustomEngineProtocol = 'uci'): { url: string; revoke: () => void } {
+  const workerSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
+  const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
   return { url, revoke: () => URL.revokeObjectURL(url) }
 }

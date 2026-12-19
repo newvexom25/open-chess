@@ -101,7 +101,7 @@ export class Engine {
 
   private async isReady() {
     this.send('isready')
-    await this.uci.waitFor((l) => l === 'readyok')
+    await this.uci.waitFor((l) => l === 'readyok', this.custom ? 5_000 : undefined, `${this.custom ? 'Custom engine' : 'Engine'} did not answer isready`)
   }
 
   /** Clears the hash for a new game; queued so it never lands in the middle of a search. */
@@ -167,7 +167,11 @@ export class Engine {
 
     const found = lineCollector(fenTurn(fen) === 'w', multipv, opts.onInfo)
     // stop() moves the generation on: a bestmove that comes after it answers a stopped search
-    const done = this.uci.waitFor(found.take).then((l) => {
+    const done = this.uci.waitFor(
+      found.take,
+      this.custom ? 15_000 : undefined,
+      'Custom engine did not return bestmove within 15 seconds',
+    ).then((l) => {
       const r = found.result(bestmoveOf(l))
       return gen === this.gen ? r : { ...r, stopped: true as const }
     })

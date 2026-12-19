@@ -1,0 +1,102 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Play, Plus, Trash } from '@phosphor-icons/react'
+import { db } from '../../db/db'
+import { ConfirmSheet, EmptyState, PageHeader, Panel, toast } from '../../ui/kit'
+
+/** Create and manage named Stockfish opponents at a user-selected Elo. This is not a player clone. */
+export default function CustomBotManager() {
+  const bots = useLiveQuery(() => db.customBots.orderBy('createdAt').reverse().toArray(), [])
+  const [name, setName] = useState('')
+  const [elo, setElo] = useState('1000')
+  const [saving, setSaving] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const label = name.trim()
+    const rating = Number(elo)
+    if (!label || !Number.isInteger(rating) || rating < 100 || rating > 3200) return
+    setSaving(true)
+    try {
+      const now = Date.now()
+      const id = typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `custom-bot-${now.toString(36)}-${Math.random().toString(36).slice(2)}`
+      await db.customBots.add({ id, name: label, elo: rating, createdAt: now, updatedAt: now })
+      setName('')
+      toast(`${label} created`, 'success')
+    } catch {
+      toast('Could not save this bot.', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove() {
+    if (!pendingDelete) return
+    try {
+      await db.customBots.delete(pendingDelete.id)
+      toast(pendingDelete.name + ' deleted', 'success')
+    } catch {
+      toast('Could not delete this bot.', 'error')
+    } finally {
+      setPendingDelete(null)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl pb-8">
+      <PageHeader title="Your custom bots" back="/play" />
+      <div className="grid gap-4 px-4 lg:px-6">
+        <Panel className="grid gap-3 p-4">
+          <div>
+            <h2 className="font-bold">Create your own bot</h2>
+            <p className="mt-1 text-sm text-fg-3">Choose a name and playing strength. OpenChess uses its built-in engine with an Elo limit; this bot is independent of player clones.</p>
+          </div>
+          <form className="grid gap-3" onSubmit={(event) => void create(event)}>
+            <label className="grid gap-1 text-sm font-semibold">
+              Bot name
+              <input className="field" value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} maxLength={32} required placeholder="My training bot" />
+            </label>
+            <label className="grid gap-1 text-sm font-semibold">
+              Playing strength <span className="tabular text-fg-2">{Number(elo).toLocaleString()} Elo</span>
+              <input type="range" min="100" max="3200" step="50" value={elo} onChange={(event) => setElo(event.target.value)} className="w-full accent-[var(--accent)]" />
+            </label>
+            <div className="flex items-center justify-between gap-3 text-xs text-fg-3"><span>100 · Beginner</span><span>3,200 · Full strength</span></div>
+            <button className="btn btn-primary w-full" type="submit" disabled={saving || !name.trim()}>
+              <Plus size={18} weight="bold" /> {saving ? 'Creating…' : 'Create bot'}
+            </button>
+          </form>
+        </Panel>
+
+        <section className="grid gap-2">
+          <h2 className="font-bold">Your bots</h2>
+          {!bots?.length ? (
+            <Panel><EmptyState text={bots ? 'No custom bots yet. Create one above to add it to your opponents list.' : 'Loading your bots…'} /></Panel>
+          ) : bots.map((bot) => (
+            <Panel key={bot.id} className="flex items-center gap-3 p-3">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-raise text-lg font-extrabold">{bot.name.slice(0, 1).toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold">{bot.name}</p>
+                <p className="tabular text-sm text-fg-3">{bot.elo.toLocaleString()} Elo</p>
+              </div>
+              <Link to={`/play/bot/userbot-${bot.id}`} className="btn btn-primary" aria-label={`Play against ${bot.name}`}><Play size={18} weight="fill" /></Link>
+              <button type="button" className="btn btn-icon" aria-label={`Delete ${bot.name}`} onClick={() => setPendingDelete({ id: bot.id, name: bot.name })}><Trash size={18} /></button>
+            </Panel>
+          ))}
+        </section>
+        <Link to="/clones" className="btn w-full">Create or manage player clones</Link>
+        <ConfirmSheet
+          open={!!pendingDelete}
+          title="Delete custom bot?"
+          body={pendingDelete ? "Delete " + pendingDelete.name + "? Saved games will be kept." : ""}
+          confirmLabel="Delete"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void remove()}
+        />
+      </div>
+    </div>
+  )
+}

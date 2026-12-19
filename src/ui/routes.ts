@@ -16,6 +16,8 @@ const PuzzlesHub = lazy(() => import('../features/puzzles/PuzzlesHub'))
 const Training = lazy(() => import('../features/weaknesses/Training'))
 const Goals = lazy(() => import('../features/goals/Goals'))
 const CloneManager = lazy(() => import('../features/clone/CloneManager'))
+const CustomBotManager = lazy(() => import('../features/play/CustomBotManager'))
+const EngineBattle = lazy(() => import('../features/play/EngineBattle'))
 const PuzzleRated = lazy(() => import('../features/puzzles/PuzzleRated'))
 const PuzzleRush = lazy(() => import('../features/puzzles/PuzzleRush'))
 const PuzzleMistakes = lazy(() => import('../features/puzzles/PuzzleMistakes'))
@@ -66,6 +68,7 @@ const page = (C: ComponentType) => () => createElement(C)
 /** Every screen of the app: App builds the routes, Layout the navigation and placeholders, useRouteChange the tab titles. */
 export const APP_ROUTES: AppRoute[] = [
   { path: '', element: page(Home), skeleton: 'hub', nav: { label: 'nav.home', icon: 'home', rail: 'top', mobile: 'bar' } },
+  { path: 'engine-battle', element: page(EngineBattle), title: 'Engine battles', section: '/play', skeleton: 'board' },
   { path: 'play', element: page(PlayHub), title: 'nav.play', skeleton: 'setup', nav: { label: 'nav.play', icon: 'play', rail: 'top', mobile: 'bar' } },
   { path: 'league', element: page(League), title: 'league.title', skeleton: 'hub', nav: { label: 'league.title', icon: 'league', rail: 'top', mobile: 'more' } },
   { path: 'variants', element: page(VariantsHub), title: 'variants.title', skeleton: 'hub', nav: { label: 'variants.title', icon: 'variants', rail: 'top', mobile: 'more' } },
@@ -95,6 +98,7 @@ export const APP_ROUTES: AppRoute[] = [
   { path: 'training', element: page(Training), title: 'training.title', section: '/', skeleton: 'hub' },
   { path: 'goals', element: page(Goals), title: 'goals.title', section: '/', skeleton: 'hub' },
   { path: 'clones', element: page(CloneManager), title: 'clone.title', section: '/play', skeleton: 'hub' },
+  { path: 'bots/create', element: page(CustomBotManager), title: 'Your custom bots', section: '/play', skeleton: 'hub' },
   { path: 'puzzles/rated', element: page(PuzzleRated), title: 'nav.puzzles', section: '/puzzles', skeleton: 'board' },
   { path: 'puzzles/daily', element: () => createElement(PuzzleRated, { daily: true }), title: 'puzzles.daily', section: '/puzzles', skeleton: 'board' },
   {

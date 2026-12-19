@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CaretLeft, CaretRight, ArrowsDownUp, ChartLineUp, MagnifyingGlass, DotsThreeVertical, Gear } from '@phosphor-icons/react'
@@ -41,6 +42,8 @@ import { ReviewActions, Summary } from './Summary'
 import { Coach, coachSentence, describeWhy } from './Coach'
 import { moveNumberLabel } from './moveNumber'
 import { spokenSan } from '../../board/speech'
+import { prepareCoachText } from '../../nativeTts'
+import { speakableChessText } from './speech'
 import { EngineLines } from './EngineLines'
 import { MoveNav, NAV_ICON, NavButton } from '../analysis/MoveNav'
 import { variantById } from '../variants/catalog'
@@ -87,7 +90,7 @@ async function loadReview(id: string, engineId: string | null): Promise<Loaded |
     if (engineId) {
       const custom = await db.customEngines.get(engineId)
       if (custom) {
-        const worker = customEngineWorker(custom.source)
+        const worker = customEngineWorker(custom.source, custom.protocol ?? 'uci')
         const engine = new Engine(worker.url, custom.name, true)
         return { game, source: chessSource(game.pgn, engine, custom.id, true, worker.revoke) }
       }
@@ -159,6 +162,9 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const nav = useNavigate()
   const depth = useSettings((s) => s.reviewDepth)
   const coachVoice = useSettings((s) => s.coachVoice)
+  const coachVoiceId = useSettings((s) => s.coachVoiceId)
+  const coachSpeed = useSettings((s) => s.coachSpeed)
+  const coachPreloadAll = useSettings((s) => s.coachPreloadAll)
   const setSettings = useSettings((s) => s.set)
   const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const { parsed, rules } = source
@@ -180,6 +186,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // the best move, a retry or a picked engine line, shown over the viewed move
   const [overlay, dispatch] = useReducer(overlayReducer, NO_OVERLAY)
   const { variation, retry, lineArrow, lineStep } = overlayView(overlay)
+  const [autoPlayingLine, setAutoPlayingLine] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
   // set each render while a line is picked: the board keys step through it instead of the game
   const lineKeys = useRef<((p: number) => boolean) | null>(null)
@@ -198,6 +205,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const switchOverlay = useCallback(
     (action: OverlayAction) => {
       cancelRetry()
+      setAutoPlayingLine(false)
       dispatch(action)
     },
     [cancelRetry],
@@ -291,10 +299,30 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
       if (move.quality === 'book') return null
       const why = explainPly(review, parsed.fens, ply)
       const coach = buildCoachExplanation(move, parsed.fens[ply - 1], positionScore(review, ply - 1), bestLineAt(review, ply))
-      const speech = [coachSentence(move, null, move.san, t), coach?.text].filter(Boolean).join('. ')
-      return { why, coach, speech }
+      return { why, coach }
     })
   }, [review, parsed.fens, variant, moveRatingExplanation, t])
+
+  // Coach text is created once Stockfish has completed its review. Prepare each line in
+  // order so native synthesis stays bounded and never runs a parallel generation queue.
+  useEffect(() => {
+    if (!coachPreloadAll || !coachVoice || !review || variant || !/^en(?:-|$)/i.test(i18n.language)) return
+    let cancelled = false
+    const prepareAll = async () => {
+      for (let index = 0; index < review.moves.length && !cancelled; index++) {
+        const move = review.moves[index]
+        if (move.quality === 'book') continue
+        const headline = coachSentence(move, null, move.san, t)
+        const explanation = preparedCoach[index]?.coach?.text
+        const line = speakableChessText(explanation ? `${headline}. ${explanation}` : headline)
+        if (!line) continue
+        try { await prepareCoachText(line, coachVoiceId, coachSpeed) } catch { /* continue with remaining moves */ }
+      }
+    }
+    void prepareAll()
+    return () => { cancelled = true }
+  }, [coachPreloadAll, coachVoice, coachVoiceId, coachSpeed, review, preparedCoach, variant, i18n.language, t])
+
   const why = at > 0 ? preparedCoach[at - 1]?.why ?? null : null
 
   const keyGoto = useCallback((p: number) => lineKeys.current?.(p) || goto(p), [goto])
@@ -342,6 +370,33 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     setPlayed(m?.fen ?? null)
     dispatch({ type: 'step', step: next })
   }
+  const playEngineLine = () => {
+    if (!positionLines?.length) return
+    switchOverlay({ type: 'clear' })
+    dispatch({ type: 'pick', index: 0 })
+    setAutoPlayingLine(true)
+  }
+
+  // Play the top engine continuation on the board, one actual move per second, capped at six plies.
+  useEffect(() => {
+    if (!autoPlayingLine) return
+    if (!pickedLine || lineStep >= Math.min(6, lineLength)) {
+      setAutoPlayingLine(false)
+      return
+    }
+    const timer = setTimeout(() => {
+      const next = lineStep + 1
+      const m = playLine(rules, parsed.fens[at], pickedLine.pv, next).last
+      if (!m) {
+        setAutoPlayingLine(false)
+        return
+      }
+      playMoveSound(m)
+      setPlayed(m.fen)
+      dispatch({ type: 'step', step: next })
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [autoPlayingLine, pickedLine, lineStep, lineLength, rules, parsed.fens, at])
   lineKeys.current = pickedLine
     ? (p) => {
         // ← → step the line (also at the game's ends, where the target ply is clamped); ← from its start leaves it
@@ -380,7 +435,7 @@ const sans = useMemo(() => parsed.moves.map((m) => m.san), [parsed])
     setAnimatedArrows([])
     // When speech is available, reveal each arrow as the spoken explanation advances.
     // Browsers without speech synthesis retain the timed visual-only sequence.
-    if (coachVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (coachVoice && typeof window !== 'undefined' && ('speechSynthesis' in window || Capacitor.getPlatform() === 'android')) {
       const onProgress = (event: Event) => {
         const progress = (event as CustomEvent<{ progress?: number }>).detail?.progress ?? 0
         const visible = coachExplanation.steps.filter((_, i) => i === 0 || progress >= i / coachExplanation.steps.length)
@@ -661,13 +716,22 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
                 move={current}
                 why={why}
                 coach={coachExplanation}
-                preparedSpeech={at > 0 ? preparedCoach[at - 1]?.speech : undefined}
                 retry={retry}
                 variation={!!variation && !retry}
                 onBest={showBest}
+                onPlayLine={playEngineLine}
+                canPlayLine={!!positionLines?.length}
                 onRetry={retryable ? toggleRetry : undefined}
                 opening={game.opening}
                 variant={variantName}
+                nextSpeech={(() => {
+                  const nextMove = review.moves[at]
+                  const nextPrepared = preparedCoach[at]
+                  if (!nextMove || nextMove.quality === 'book') return undefined
+                  const nextHeadline = coachSentence(nextMove, null, nextMove.san, t)
+                  const nextWhy = nextPrepared?.coach?.text ?? (nextPrepared?.why ? describeWhy(nextPrepared.why, t, i18n.language) : '')
+                  return nextWhy ? `${nextHeadline}. ${nextWhy}` : nextHeadline
+                })()}
               />
               {!variation && !retry && (
                 <EngineLines
@@ -763,6 +827,7 @@ const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.qu
             <div className="divide-y divide-line px-4">
               <Toggle checked={moveRatingExplanation} onChange={(v) => setSettings({ moveRatingExplanation: v })} label="Move-rating explanations" />
               <Toggle checked={coachVoice} onChange={(v) => setSettings({ coachVoice: v })} label="Text-to-speech" />
+              <Toggle checked={coachPreloadAll} onChange={(v) => setSettings({ coachPreloadAll: v, ...(v ? { coachPreload: false } : {}) })} label="Preload all review audio (Android, English)" />
             </div>
           </Sheet>
           <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('review.more')}>
