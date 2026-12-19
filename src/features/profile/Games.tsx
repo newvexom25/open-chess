@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, put, softDelete, type GameRow } from '../../db/db'
-import { EmptyState, PageHeader, Panel, Segmented, ShowMore, SkeletonRows, focusPageHeading, toast } from '../../ui/kit'
+import { EmptyState, PageHeader, Panel, Picker, Segmented, ShowMore, SkeletonRows, focusPageHeading, toast } from '../../ui/kit'
 import { useUrlRecord } from '../../ui/useUrlState'
 import { DownloadSimple, MagnifyingGlass } from '@phosphor-icons/react'
 import { GameRowItem } from './GameRowItem'
@@ -142,20 +142,18 @@ export default function Games() {
               spellCheck={false}
             />
           </label>
-          <select
-            className="field w-full sm:w-auto"
-            aria-label={t('games.speed')}
-            value={filter.speed}
-            onChange={(e) => change({ speed: e.target.value as GameFilter['speed'] })}
-          >
-            <option value="all">{t('games.anySpeed')}</option>
-            {SPEEDS.map((s) => (
-              <option key={s} value={s}>
-                {t(`games.${s}`)}
-              </option>
-            ))}
-            <option value={UNTIMED}>{t('games.untimed')}</option>
-          </select>
+          <div className="w-full sm:w-auto sm:min-w-48">
+            <Picker
+              label={t('games.speed')}
+              value={filter.speed}
+              onChange={(speed) => change({ speed })}
+              options={[
+                { value: 'all', label: t('games.anySpeed') },
+                ...SPEEDS.map((s) => ({ value: s, label: t(`games.${s}`) })),
+                { value: UNTIMED, label: t('games.untimed') },
+              ]}
+            />
+          </div>
         </div>
         {total !== undefined && (
           <p className="tabular mb-2 text-sm text-fg-3" role="status">
