@@ -111,6 +111,9 @@ public class NativeEnginePlugin extends Plugin {
         if (!arm64 || !android.os.Process.is64Bit()) {
             throw new IOException("This Stockfish package requires the app to run as a 64-bit ARM process (arm64-v8a).");
         }
+        if (Build.VERSION.SDK_INT < 29) {
+            throw new IOException("This official Stockfish Android build requires Android 10 or newer.");
+        }
         try (InputStream gzip = new GZIPInputStream(new BufferedInputStream(source));
              InputStream tar = new LimitedInputStream(gzip, MAX_UNPACKED)) {
             byte[] header = new byte[512];
@@ -153,6 +156,9 @@ public class NativeEnginePlugin extends Plugin {
                                 throw new IOException("The archive contains an executable, but it is not a 64-bit ARM (AArch64) engine.");
                             }
                         }
+                        // Consume the rest of the gzip stream so its CRC/trailer is verified too.
+                        byte[] drain = new byte[32768];
+                        while (tar.read(drain) != -1) { /* verify archive trailer */ }
                         try (InputStream in = new FileInputStream(candidate); OutputStream out = new FileOutputStream(destination)) {
                             byte[] buffer = new byte[32768];
                             int count;
