@@ -48,7 +48,13 @@ export function prepareCoachText(rawText: string, voiceId = 0, speed = 1): void 
   const text = normalizeSpeechText(rawText)
   if (!text || text.length > 4000) return
   const sid = Math.max(0, Math.min(7, Math.trunc(voiceId)))
-  void NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) }).catch(() => undefined)
+  const request = speechGeneration
+  // Let the current utterance enter native synthesis first. The native cache can then
+  // generate this upcoming line while the current audio is playing.
+  window.setTimeout(() => {
+    if (request !== speechGeneration) return
+    void NativeTts.prepare({ text, sid, speed: Math.max(0.75, Math.min(1.5, speed)) }).catch(() => undefined)
+  }, 250)
 }
 
 export function stopCoachSpeech(): void {
