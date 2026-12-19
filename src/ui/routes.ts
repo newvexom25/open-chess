@@ -16,6 +16,7 @@ const PuzzlesHub = lazy(() => import('../features/puzzles/PuzzlesHub'))
 const Training = lazy(() => import('../features/weaknesses/Training'))
 const Goals = lazy(() => import('../features/goals/Goals'))
 const CloneManager = lazy(() => import('../features/clone/CloneManager'))
+const CustomBotManager = lazy(() => import('../features/play/CustomBotManager'))
 const EngineBattle = lazy(() => import('../features/play/EngineBattle'))
 const PuzzleRated = lazy(() => import('../features/puzzles/PuzzleRated'))
 const PuzzleRush = lazy(() => import('../features/puzzles/PuzzleRush'))
@@ -97,6 +98,7 @@ export const APP_ROUTES: AppRoute[] = [
   { path: 'training', element: page(Training), title: 'training.title', section: '/', skeleton: 'hub' },
   { path: 'goals', element: page(Goals), title: 'goals.title', section: '/', skeleton: 'hub' },
   { path: 'clones', element: page(CloneManager), title: 'clone.title', section: '/play', skeleton: 'hub' },
+  { path: 'bots/create', element: page(CustomBotManager), title: 'Your custom bots', section: '/play', skeleton: 'hub' },
   { path: 'puzzles/rated', element: page(PuzzleRated), title: 'nav.puzzles', section: '/puzzles', skeleton: 'board' },
   { path: 'puzzles/daily', element: () => createElement(PuzzleRated, { daily: true }), title: 'puzzles.daily', section: '/puzzles', skeleton: 'board' },
   {
