@@ -14,8 +14,10 @@ describe('speakableSan', () => {
     expect(speakableSan('exd8=Q+')).toBe('a pawn capture from file E on square D 8, promoting to a queen, giving check')
     expect(speakableSan('Qh7#')).toBe('a queen move to square H 7, delivering checkmate')
   })
-  it('leaves prose and unknown notation unchanged', () => {
+  it('removes move notation from spoken explanations while preserving the sentence', () => {
     expect(speakableSan('hello')).toBe('hello')
-    expect(speakableChessText('You played fxd1 and won material.')).toBe('You played a pawn capture from file F on square D 1 and won material.')
+    expect(speakableChessText('Brilliant! QxF4 finds a winning tactic.')).toBe('Brilliant! finds a winning tactic.')
+    expect(speakableChessText('You played fxd1 and won material.')).toBe('You played and won material.')
+    expect(speakableChessText('Move Nbd2 — the knight protects the center.')).toBe('Move — the knight protects the center.')
   })
 })
