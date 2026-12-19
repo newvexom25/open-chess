@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Eye, EyeSlash } from '@phosphor-icons/react'
 import { LinkRow, PageHeader, Panel, Picker, Segmented, Toggle } from '../../ui/kit'
-import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
+import { useSettings, APP_SKINS, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
 import { db } from '../../db/db'
@@ -67,6 +67,19 @@ export default function SettingsPage() {
                 { value: 'light', label: t('settings.light') },
               ]}
             />
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-bold text-fg-3">App appearance</div>
+            <Segmented
+              value={s.skin}
+              onChange={(skin) => s.set({ skin })}
+              options={[
+                { value: 'classic', label: 'Classic' },
+                { value: 'premium', label: 'Premium · Black & Gold' },
+                { value: 'premium-white', label: 'Premium White · White & Gold' },
+              ]}
+            />
+            <p className="mt-1 text-xs text-fg-3">Changes the app background, panels, buttons and accent colours. Your board-square and piece choices stay independent.</p>
           </div>
           <div>
             <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.board')}</div>
