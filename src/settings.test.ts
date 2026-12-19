@@ -9,6 +9,7 @@ describe('settings in backups', () => {
     expect(b.lichessToken).toBeUndefined()
     expect(b.set).toBeUndefined()
     expect(b.board).toBe(current.board)
+    expect(b.skin).toBe(current.skin)
   })
 
   it('restores only known, well-typed values and never the token', () => {
@@ -38,6 +39,7 @@ describe('saved settings on load', () => {
     expect(merged.pieces).toBe(defaults.pieces)
     expect(merged.soundSet).toBe(defaults.soundSet)
     expect(merged.theme).toBe(defaults.theme)
+    expect(merged.skin).toBe(defaults.skin)
     expect(merged.lang).toBe(defaults.lang)
     expect(merged.lichessToken).toBe('lip_x')
     expect(merged.set).toBe(defaults.set)
@@ -52,6 +54,8 @@ describe('saved settings on load', () => {
   it('new users follow the system theme', () => {
     expect(defaults.theme).toBe('system')
     expect(mergeSettings({ theme: 'light' }, defaults).theme).toBe('light')
+    expect(mergeSettings({ skin: 'premium' }, defaults).skin).toBe('premium')
+    expect(mergeSettings({ skin: 'premium-white' }, defaults).skin).toBe('premium-white')
   })
 })
 
