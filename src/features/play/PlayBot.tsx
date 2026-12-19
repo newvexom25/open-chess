@@ -104,7 +104,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
   const moveRatingExplanation = useSettings((s) => s.moveRatingExplanation)
   const setSettings = useSettings((s) => s.set)
   const name = botName(bot, lang)
-  const customWorker = useMemo(() => bot.customEngineSource ? customEngineWorker(bot.customEngineSource) : null, [bot.customEngineSource])
+  const customWorker = useMemo(() => bot.customEngineSource ? customEngineWorker(bot.customEngineSource, bot.customEngineProtocol ?? 'uci') : null, [bot.customEngineSource])
   const botEngine = useMemo(() => customWorker ? new Engine(customWorker.url, bot.name, true) : null, [customWorker, bot.name])
   const engineForBot = botEngine ?? sharedEngine()
   useEffect(() => () => {
