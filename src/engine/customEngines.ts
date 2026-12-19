@@ -39,9 +39,7 @@ export async function addCustomEngine(input: CustomEngineInput): Promise<CustomE
   return row
 }
 
-/** Native archive selection happens in Android so large files never cross the WebView bridge. */
-export async function importNativeEngineArchive(): Promise<CustomEngineRow> {
-  const installed = await NativeEngine.chooseArchive()
+async function saveNativeEngine(installed: { id: string; name: string }): Promise<CustomEngineRow> {
   const row: CustomEngineRow = {
     id: installed.id,
     name: cleanName(installed.name),
@@ -57,6 +55,16 @@ export async function importNativeEngineArchive(): Promise<CustomEngineRow> {
     await NativeEngine.remove({ id: installed.id }).catch(() => undefined)
     throw error
   }
+}
+
+/** Native archive selection happens in Android so large files never cross the WebView bridge. */
+export async function importNativeEngineArchive(): Promise<CustomEngineRow> {
+  return saveNativeEngine(await NativeEngine.chooseArchive())
+}
+
+/** Download and install the official Stockfish 19 ARM64 package directly on the device. */
+export async function installOfficialStockfish(): Promise<CustomEngineRow> {
+  return saveNativeEngine(await NativeEngine.installOfficialStockfish())
 }
 
 export function isNativeEngine(engine: Pick<CustomEngineRow, 'source'>): boolean {
