@@ -60,10 +60,10 @@ export function RatingChart({
       ? t('profile.chartSummary', {
           from: day.format(points[0].date),
           to: day.format(points[n - 1].date),
-          first: num.format(vals[0]),
-          last: num.format(vals[n - 1]),
-          min: num.format(Math.min(...vals)),
-          max: num.format(Math.max(...vals)),
+          first: num.format(vals[0]) + valueSuffix,
+          last: num.format(vals[n - 1]) + valueSuffix,
+          min: num.format(Math.min(...vals)) + valueSuffix,
+          max: num.format(Math.max(...vals)) + valueSuffix,
         })
       : ''
     const table = (
