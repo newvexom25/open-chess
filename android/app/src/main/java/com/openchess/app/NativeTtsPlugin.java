@@ -186,6 +186,8 @@ public class NativeTtsPlugin extends Plugin {
 
     private GeneratedAudio generateAudio(String text, int sid, float speed, Long token) throws Exception {
         synchronized (ttsLock) {
+            GeneratedAudio prepared = getPreparedAudio(audioKey(text, sid, speed));
+            if (prepared != null) return prepared;
             ensureInitialized();
             GenerationConfig config = new GenerationConfig();
             config.setSid(sid);
