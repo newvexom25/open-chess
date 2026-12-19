@@ -90,7 +90,7 @@ async function loadReview(id: string, engineId: string | null): Promise<Loaded |
     if (engineId) {
       const custom = await db.customEngines.get(engineId)
       if (custom) {
-        const worker = customEngineWorker(custom.source)
+        const worker = customEngineWorker(custom.source, custom.protocol ?? 'uci')
         const engine = new Engine(worker.url, custom.name, true)
         return { game, source: chessSource(game.pgn, engine, custom.id, true, worker.revoke) }
       }
