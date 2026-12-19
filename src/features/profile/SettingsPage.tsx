@@ -153,10 +153,13 @@ export default function SettingsPage() {
               <button
                 type="button"
                 className="btn w-full"
-                onClick={() => speakCoachText('Hello! I will explain your chess moves clearly, one idea at a time.', s.lang, s.coachVoiceId)}
+                onClick={() => speakCoachText('Hello! I will explain your chess moves clearly, one idea at a time.', s.lang, s.coachVoiceId, s.coachSpeed)}
               >
                 Preview selected voice
               </button>
+              <label htmlFor="coach-speed" className="flex items-center justify-between text-sm font-semibold text-fg-3">Speech speed <span className="tabular">{s.coachSpeed.toFixed(2)}×</span></label>
+              <input id="coach-speed" type="range" min="0.75" max="1.5" step="0.05" value={s.coachSpeed} onChange={(e) => s.set({ coachSpeed: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
+              <p className="text-xs text-fg-3">1.00× is normal speed. Increase it if the voice sounds too slow.</p>
               <p className="text-xs text-fg-3">Kitten Nano runs offline on your device and includes eight English voices (four male and four female). Speech is currently English-only; it does not use Android's installed Text-to-speech service.</p>
             </div>
           )}
