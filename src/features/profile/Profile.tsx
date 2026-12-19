@@ -16,6 +16,9 @@ import {
 } from '@phosphor-icons/react'
 import { EmptyState, LinkRow, PageHeader, Panel, RowChevron, SectionTitle, Skeleton, SkeletonText, TimeAgo, toast, timeAgo } from '../../ui/kit'
 import { db, kvGet } from '../../db/db'
+import { sharedEngine } from '../../engine/engine'
+import { chesscomArchives, chesscomMonth, importRemote } from '../import/sources'
+import { analyzeGame, chessAnalyst, parseGame } from '../review/analyze'
 import { botGameDays } from '../../db/games'
 import { getPuzzleRating } from '../puzzles/puzzlesData'
 import { BOTS, botName, resolveBot, type Bot } from '../play/bots'
@@ -37,7 +40,7 @@ import { addOutcome, emptyWdl, gameOutcome, gameSpeed, outcomeScore, SPEEDS, use
 const NONE = '–'
 
 /** A row of "Against bots": a built-in bot, a clone, or every league rival together. */
-type VsRow = Wdl & { key: string; kind: 'bot' | 'clone' | 'league'; bot?: Bot; name: string; rank: number }
+type VsRow = Wdl & { key: string; kind: 'bot' | 'clone' | 'custom' | 'league'; bot?: Bot; name: string; rank: number }
 
 /** Locale-aware integers and percentages (ratings are written without a thousands separator). */
 function useNumbers(lang: string) {
@@ -53,9 +56,14 @@ export default function Profile() {
   const lang = useSettings((s) => s.lang)
   const profileName = useSettings((s) => s.profileName)
   const chessComUsername = useSettings((s) => s.chessComUsername)
+  const reviewDepth = useSettings((s) => s.reviewDepth)
   const setSettings = useSettings((s) => s.set)
   const [onlineRatings, setOnlineRatings] = useState<{ rapid?: number; blitz?: number; bullet?: number } | null>(null)
   const [onlineStatus, setOnlineStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [gameTask, setGameTask] = useState<{ kind: 'import' | 'analysis'; done: number; total: number; current?: string } | null>(null)
+  const [gameTaskError, setGameTaskError] = useState<string | null>(null)
+  const taskCancelled = useRef(false)
+  const importController = useRef<AbortController | null>(null)
   const fmt = useNumbers(lang)
   const league = useLeague()
   const streak = useLiveQuery(async () => goalProgress(await db.puzzleAttempts.toArray(), await botGameDays()).streak, [])
@@ -65,6 +73,7 @@ export default function Profile() {
     // distinct puzzles, as in the puzzles hub
     const solvedIds = new Set<string>()
     const history: { date: number; rating: number }[] = []
+    const chessComEvaluation: { date: number; rating: number }[] = []
     const attemptsDone = db.puzzleAttempts.orderBy('date').each((a) => {
       if (a.deleted) return
       if (a.solved) solvedIds.add(a.puzzleId)
@@ -83,6 +92,10 @@ export default function Profile() {
     const gamesDone = db.games.each((g) => {
       if (g.deleted) return
       const uc = g.userColor
+      if (g.source === 'chesscom' && uc && !g.variant && g.review?.curve.length) {
+        const points = uc === 'w' ? g.review.curve : g.review.curve.map((value) => 100 - value)
+        chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
+      }
       // imported games of other players have no side and are not the user's; two-player games on this device are
       if (uc || g.source === 'local') gamesPlayed++
       if (!uc) return
@@ -116,16 +129,18 @@ export default function Profile() {
       }
       byOpening.set(key, row)
     })
-    const [rating, rush, , , cloneRows] = await Promise.all([
+    const [rating, rush, , , cloneRows, customBotRows] = await Promise.all([
       getPuzzleRating(),
       kvGet<Record<string, number>>('rushBest', {}),
       attemptsDone,
       gamesDone,
       db.clones.toArray(),
+      db.customBots.toArray(),
     ])
     // every opponent with a botId, resolved as the game screen does: built-in bots in their usual order,
     // then clones, then the league's rivals in one row (each rival is met a few times at most)
     const clones = new Map(cloneRows.map((c) => [c.id, c]))
+    const customBots = new Map(customBotRows.map((bot) => [bot.id, bot]))
     const order = new Map(BOTS.map((b, i) => [b.id, i]))
     const rivals = emptyWdl()
     const vsBots: VsRow[] = []
@@ -137,6 +152,9 @@ export default function Profile() {
         rivals.l += r.l
       } else if (ref?.kind === 'builtin') {
         vsBots.push({ ...r, key: id, kind: 'bot', bot: ref.bot, name: ref.bot.name, rank: order.get(id) ?? BOTS.length })
+      } else if (ref?.kind === 'customBot') {
+        const bot = botFromRef(ref, undefined, '', undefined, customBots.get(ref.customBotId))
+        vsBots.push({ ...r, key: id, kind: 'custom', bot, name: bot?.name ?? botNames.get(id) ?? id, rank: BOTS.length })
       } else {
         const bot = botFromRef(ref, ref?.kind === 'clone' ? clones.get(ref.cloneId) : undefined)
         vsBots.push({ ...r, key: id, kind: 'clone', bot, name: bot?.name ?? botNames.get(id) ?? id, rank: BOTS.length })
@@ -157,6 +175,7 @@ export default function Profile() {
       // the Puzzle Streak record shares the rushBest row but isn't a Rush score
       rushBest: Math.max(0, ...Object.entries(rush).flatMap(([k, v]) => (k === 'streak' ? [] : [v]))),
       history,
+      chessComEvaluation: chessComEvaluation.sort((a, b) => a.date - b.date),
       vsBots,
       openings,
       results,
