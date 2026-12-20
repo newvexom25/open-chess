@@ -94,7 +94,7 @@ export async function importCustomEngineBundle(files: File[], name?: string, pro
   if (js.length !== 1 || wasm.length !== 1 || files.length !== 2) {
     throw new Error('Choose exactly one matching .js engine file and one .wasm file.')
   }
-  if (js[0].name.replace(/\\.js$/i, '').toLowerCase() !== wasm[0].name.replace(/\\.wasm$/i, '').toLowerCase()) {
+  if (js[0].name.slice(0, -3).toLowerCase() !== wasm[0].name.slice(0, -5).toLowerCase()) {
     throw new Error('The .js and .wasm filenames must share the same name so the correct engine assets stay together.')
   }
   if (wasm[0].size < 8 || wasm[0].size > MAX_WASM_BYTES) {
@@ -164,12 +164,12 @@ export function customEngineWorker(source: string, protocol: CustomEngineProtoco
   if (wasm) {
     const wasmUrl = URL.createObjectURL(wasm)
     const engineSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
-    const engineUrl = URL.createObjectURL(new Blob([engineSource], { type: 'text/javascript' }))
+    // Keep the bootstrap and engine in one Worker blob; Android WebView CSP can block importScripts(blob:).
     // Emscripten-based UCI engines call locateFile() to resolve their matching WASM asset.
     // Provide an object URL so the engine works from a local Worker without a filesystem path.
-    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\nimportScripts(${JSON.stringify(engineUrl)});\n`
-    const url = URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }))
-    return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(engineUrl); URL.revokeObjectURL(wasmUrl) } }
+    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\n`
+    const url = URL.createObjectURL(new Blob([bootstrap, engineSource], { type: 'text/javascript' }))
+    return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(wasmUrl) } }
   }
   const workerSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
   const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
