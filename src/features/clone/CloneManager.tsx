@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowsClockwise, Trash, UsersThree } from '@phosphor-icons/react'
+import { ArrowsClockwise, DotsThreeVertical, Trash, UsersThree } from '@phosphor-icons/react'
 import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, SectionTitle, Sheet, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import { db, type CloneRow } from '../../db/db'
@@ -238,7 +238,9 @@ function CloneCard({
   const playUrl = resuming ? resumeUrl(bot.id, saved) : botGameUrl(bot.id)
   const fav = favourites(clone.book)
   const rates = errorRates(clone.errors)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   return (
+    <>
     <Panel className="p-4">
       <div className="flex items-center gap-3">
         <BotAvatar bot={bot} size={48} />
@@ -250,6 +252,9 @@ function CloneCard({
             {t(`clone.sources.${clone.source}`)} · {t(`clone.periods.${clone.period}`)} · {t('clone.games', { count: clone.games })}
           </div>
         </div>
+        <button className="btn btn-icon shrink-0" onClick={() => setOptionsOpen(true)} aria-label="Clone options" title="Options">
+          <DotsThreeVertical size={20} weight="bold" />
+        </button>
       </div>
       <dl className="mt-3 grid gap-1 text-ui">
         {fav.white.length > 0 && <Fact label={t('clone.asWhite')} value={fav.white.join(', ')} />}
@@ -260,18 +265,23 @@ function CloneCard({
           value={rates ? t('clone.errorRates', { blunders: fmtDecimal(rates.blunder * 100), mistakes: fmtDecimal(rates.mistake * 100) }) : t('clone.noErrors')}
         />
       </dl>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => onPlay(playUrl)}>
+      <div className="mt-3">
+        <button className="btn btn-primary w-full" onClick={() => onPlay(playUrl)}>
           {resuming ? t('play.continue') : t('clone.play')}
-        </button>
-        <button className="btn" onClick={onUpdate} disabled={busy}>
-          <ArrowsClockwise size={18} weight="bold" /> {t('clone.update')}
-        </button>
-        <button className="btn btn-ghost ml-auto" onClick={onDelete} aria-label={t('common.delete')}>
-          <Trash size={18} weight="bold" />
         </button>
       </div>
     </Panel>
+    <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Clone options">
+      <div className="grid gap-2">
+        <button className="btn w-full" onClick={() => { setOptionsOpen(false); onUpdate() }} disabled={busy}>
+          <ArrowsClockwise size={18} weight="bold" /> {t('clone.update')}
+        </button>
+        <button className="btn btn-danger w-full" onClick={() => { setOptionsOpen(false); onDelete() }}>
+          <Trash size={18} weight="bold" /> {t('common.delete')}
+        </button>
+      </div>
+    </Sheet>
+    </>
   )
 }
 
