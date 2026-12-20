@@ -17,6 +17,9 @@ function reloadForRecovery(): boolean {
   return true
 }
 
+/** Shared with the PWA chunk-load handler in main.tsx. */
+export const reloadOnce = reloadForRecovery
+
 function resetRecoveryAttempts() {
   try {
     sessionStorage.removeItem(RELOAD_ATTEMPTS)
