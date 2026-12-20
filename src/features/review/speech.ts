@@ -115,5 +115,12 @@ export function speakableChessText(text: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s,;:—-]+|[\s,;:—-]+$/g, '')
     .trim()
-  return normalizeSpeechText(cleaned)
+  const seenSquares = new Set<string>()
+  const oncePerSquare = cleaned.replace(/(^|[^A-Za-z0-9])([a-h][1-8])(?=$|[^A-Za-z0-9])/gi, (match, lead: string, square: string) => {
+    const key = square.toLowerCase()
+    if (seenSquares.has(key)) return lead
+    seenSquares.add(key)
+    return match
+  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
+  return normalizeSpeechText(oncePerSquare)
 }
