@@ -1,7 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import en from './en.json'
-import { useSettings, type Lang } from '../settings'
+import { useSettings } from '../settings'
 
 const initial = useSettings.getState().lang
 
