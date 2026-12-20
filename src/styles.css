@@ -48,6 +48,8 @@
   --q-forced-text: #afb8c4;
   /* light text on dark reads heavier: the heaviest weight drops a little in the dark theme */
   --w-heavy: 760;
+  --logo-bg: #315f35;
+  --logo-knight-filter: none;
 
   /* Move-quality vocabulary */
   --q-brilliant: #9b5cf6;
@@ -153,6 +155,8 @@
   --accent-mark: #e8c85b;
   --success-strong: #80621b;
   --win-text: #a8d879;
+  --logo-bg: #17140d;
+  --logo-knight-filter: sepia(1) saturate(1.8) hue-rotate(3deg) brightness(0.95);
 }
 :root[data-skin='premium-blue'] {
   color-scheme: dark;
@@ -174,32 +178,36 @@
   --accent-mark: #75adff;
   --success-strong: #397dce;
   --loss-text: #ff8b83;
+  --logo-bg: #0b1220;
+  --logo-knight-filter: sepia(1) saturate(4.5) hue-rotate(178deg) brightness(1.12);
 }
 :root[data-skin='premium-blue'][data-contrast='high'] {
   --text-3: #c1d4ed;
 }
 :root[data-skin='light'] {
   color-scheme: light;
-  --bg: #e7e5e1;
-  --bg-rail: #111214;
-  --panel: #f7f6f3;
-  --panel-2: #e9e8e4;
-  --raise: #d8d7d2;
-  --raise-2: #c7c6c0;
-  --line: #c2c1bb;
-  --line-strong: #686862;
-  --text: #151619;
-  --text-2: #303136;
-  --text-3: #55565a;
-  --accent: #17181b;
-  --accent-hi: #303136;
+  --bg: #e8e3d9;
+  --bg-rail: #101114;
+  --panel: #f5f1e8;
+  --panel-2: #ebe5da;
+  --raise: #ddd5c7;
+  --raise-2: #cec4b4;
+  --line: #c8bead;
+  --line-strong: #746b5d;
+  --text: #17191d;
+  --text-2: #383a3e;
+  --text-3: #5b5d61;
+  --accent: #17191d;
+  --accent-hi: #303338;
   --accent-lo: #090a0c;
   --on-accent: #ffffff;
-  --accent-mark: #17181b;
-  --win-text: #35602c;
-  --loss-text: #a8321f;
+  --accent-mark: #17191d;
+  --win-text: #365d2e;
+  --loss-text: #a33a2d;
   --success-strong: #47752a;
-  --danger-strong: #b63e2c;
+  --danger-strong: #a93629;
+  --logo-bg: #f1eee6;
+  --logo-knight-filter: brightness(0.12);
 }
 
 /* Opt-in: chess.com's green with white text is 2.4:1; these tones reach WCAG AA */
@@ -218,6 +226,15 @@
   --accent-hi: #303136;
   --accent-lo: #090a0c;
   --accent-mark: #17181b;
+}
+
+.app-logo-mark {
+  background: var(--logo-bg);
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 17%, transparent), 0 5px 12px rgb(0 0 0 / 0.22);
+}
+.app-logo-mark piece.white {
+  filter: var(--logo-knight-filter);
 }
 
 /* Board themes (BOARD_THEMES in settings.ts). Any element may carry data-board, e.g. a swatch in Settings;
