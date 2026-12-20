@@ -20,6 +20,11 @@ describe('speakableSan', () => {
     expect(speakableChessText('You played fxd1 and won material.')).toBe('You played and won material.')
     expect(speakableChessText('Move Nbd2 — the knight protects the center.')).toBe('Move — the knight protects the center.')
   })
+  it('reads a square coordinate only once in spoken coaching', () => {
+    expect(speakableChessText('The pawn reaches d4. From d4 it controls e5 and protects d4.')).toBe(
+      'The pawn reaches. From it controls e5 and protects.',
+    )
+  })
   it('collapses repeated trailing phrases before speech synthesis', () => {
     const repeated = Array(8).fill('one idea at a time').join(' ')
     expect(normalizeSpeechText('Here is the point: ' + repeated)).toBe('Here is the point: one idea at a time')
