@@ -523,7 +523,7 @@ function oncePerSquare(text: string): string {
     if (seen.has(key)) return lead + 'that square'
     seen.add(key)
     return match
-  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
+  }).replace(/\s{2,}/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim()
 }
 
 /** Public coach builder: keeps the tactical arrows and uses the expanded, grade-specific phrase rotation. */
