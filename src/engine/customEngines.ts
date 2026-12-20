@@ -163,15 +163,14 @@ export function customEngineWorker(source: string, protocol: CustomEngineProtoco
   }
   if (wasm) {
     const wasmUrl = URL.createObjectURL(wasm)
-    const engineSource = (protocol === 'xboard' ? xboardWorkerSource(source) : source)
-    // Keep the bootstrap and engine in one Worker blob; Android WebView CSP can block importScripts(blob:).
-    // Emscripten-based UCI engines call locateFile() to resolve their matching WASM asset.
-    // Provide an object URL so the engine works from a local Worker without a filesystem path.
-    // Emscripten builds use Module.locateFile; Stockfish.js also falls back to self.location.href.
+    const engineSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
+    // Stockfish.js worker builds resolve their adjacent WASM from self.location.href.
+    // Blob workers have no adjacent file, so redirect that fallback to the selected WASM blob.
     const wasmAwareSource = engineSource.replace(/self\\.location\\.href/g, JSON.stringify(wasmUrl))
+    // Other Emscripten builds can use the conventional Module.locateFile hook.
+    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\\n`
     const url = URL.createObjectURL(new Blob([bootstrap, wasmAwareSource], { type: 'text/javascript' }))
     return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(wasmUrl) } }
-    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\n`
   }
   const workerSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
   const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
