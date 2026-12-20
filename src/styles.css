@@ -39,6 +39,7 @@
   --q-best-text: #77c89f;
   --q-excellent-text: #81c975;
   --q-good-text: #a9bcad;
+  --q-tricky-text: #c9a5f5;
   --q-book-text: #cbb39c;
   --q-inaccuracy-text: #e8ae23;
   --q-mistake-text: #f2a773;
@@ -54,6 +55,7 @@
   --q-best: #14a05a;
   --q-excellent: #4db33d;
   --q-good: #7c9a82;
+  --q-tricky: #9855d6;
   --q-book: #a9825c;
   --q-inaccuracy: #e5a50a;
   --q-mistake: #ea6c15;
@@ -116,6 +118,7 @@
   --q-best-text: #0f7643;
   --q-excellent-text: #327428;
   --q-good-text: #576c5b;
+  --q-tricky-text: #7540a8;
   --q-book-text: #7f6245;
   --q-inaccuracy-text: #876106;
   --q-mistake-text: #a64d0f;
