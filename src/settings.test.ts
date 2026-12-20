@@ -20,6 +20,14 @@ describe('settings in backups', () => {
     expect(patch).toEqual({ board: 'blue', reviewDepth: 18, assist: { ...current.assist, eval: true } })
   })
 
+  it('accepts only whole-hour Chess.com refresh intervals from one hour to one month', () => {
+    expect(settingsPatch({ chessComCheckIntervalHours: 1 }, current).chessComCheckIntervalHours).toBe(1)
+    expect(settingsPatch({ chessComCheckIntervalHours: 720 }, current).chessComCheckIntervalHours).toBe(720)
+    expect(settingsPatch({ chessComCheckIntervalHours: 0 }, current).chessComCheckIntervalHours).toBeUndefined()
+    expect(settingsPatch({ chessComCheckIntervalHours: 721 }, current).chessComCheckIntervalHours).toBeUndefined()
+    expect(settingsPatch({ chessComCheckIntervalHours: 1.5 }, current).chessComCheckIntervalHours).toBeUndefined()
+  })
+
   it('ignores a backup without settings', () => {
     expect(settingsPatch(undefined, current)).toEqual({})
   })
@@ -27,6 +35,10 @@ describe('settings in backups', () => {
 
 describe('saved settings on load', () => {
   const defaults = useSettings.getState()
+
+  it('uses a daily Chess.com refresh interval by default for older saves', () => {
+    expect(mergeSettings({}, defaults).chessComCheckIntervalHours).toBe(24)
+  })
 
   it('keeps new assist flags at their default when an old save lacks them', () => {
     const merged = mergeSettings({ assist: { eval: true }, board: 'brown' }, defaults)
