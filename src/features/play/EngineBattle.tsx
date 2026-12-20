@@ -60,7 +60,7 @@ export default function EngineBattle() {
     try {
       for (const choice of selected) {
         if (choice.kind === 'custom' && choice.custom) {
-          const worker = customEngineWorker(choice.custom.source, choice.custom.protocol ?? 'uci')
+          const worker = customEngineWorker(choice.custom.source, choice.custom.protocol ?? 'uci', choice.custom.wasm)
           players.push({ engine: new Engine(worker.url, choice.custom.name, true), revoke: worker.revoke })
         } else {
           players.push({ engine: new Engine(), })
