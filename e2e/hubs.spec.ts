@@ -25,6 +25,7 @@ test('the source chosen in Import and in Clones survives a reload', async ({ pag
 test('Clones submits with Enter and a network failure offers Retry', async ({ page }) => {
   await page.route(/api\.chess\.com|lichess\.org/, (route) => route.abort())
   await page.goto('/#/clones')
+  await page.getByRole('button', { name: /Configure clone/ }).click()
   await page.getByLabel('Username').fill('someone')
   await page.getByLabel('Username').press('Enter')
   const alert = page.getByRole('alert').filter({ hasText: /Couldn't download the games/ })
