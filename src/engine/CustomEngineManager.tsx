@@ -90,11 +90,11 @@ export function CustomEngineManager() {
       </div>
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add an engine">
-        <div className="grid gap-3">
-          <p className="text-sm text-fg-3">OpenChess supports JavaScript Worker engines (UCI or XBoard/CECP). On Android, you can also install a native ARM64 UCI engine from a .tar.gz archive. The archive is extracted privately and its executable architecture is checked before installation. Only install engines from sources you trust.</p>
+        <div className="grid min-w-0 gap-3">
+          <p className="min-w-0 break-words text-sm text-fg-3">OpenChess supports JavaScript Worker engines (UCI or XBoard/CECP). On Android, you can also install a native ARM64 UCI engine from a .tar.gz archive. The archive is extracted privately and its executable architecture is checked before installation. Only install engines from sources you trust.</p>
           <Picker label="Engine protocol" value={protocol} onChange={setProtocol} options={[{ value: 'uci', label: 'UCI' }, { value: 'xboard', label: 'XBoard / CECP' }]} />
-          <label className="grid gap-1 text-sm font-semibold">Engine name<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" /></label>
-          <label className="grid gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold">Engine name<input className="field w-full min-w-0" value={name} onChange={(e) => setName(e.target.value)} placeholder="My chess engine" /></label>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold">Direct HTTPS download URL<input className="field w-full min-w-0" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/engine.js" inputMode="url" /></label>
           <button className="btn btn-primary w-full" disabled={busy || !url.trim() || !name.trim()} onClick={() => void run(async () => { await importCustomEngineUrl(url, name, protocol); setName(''); setUrl(''); setAddOpen(false) })}>Download and install</button>
           {Capacitor.getPlatform() === 'android' && <>
             <button className="btn btn-primary w-full" disabled={busy} onClick={() => void run(async () => { const engine = await installOfficialStockfish(); setAddOpen(false); return `${engine.name} installed. Use Test engine to verify it.` })}>Download official Stockfish 19 · Android ARM64</button>
