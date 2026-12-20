@@ -71,11 +71,12 @@ export async function installOfficialStockfish(): Promise<CustomEngineRow> {
 }
 
 export async function addBundledStockfish(): Promise<CustomEngineRow> {
-  const existing = await db.customEngines.where('source').equals(BUNDLED_STOCKFISH_PREFIX + '19-lite-single').first()
+  const id = 'bundled-stockfish-19-lite-single'
+  const existing = await db.customEngines.get(id)
   if (existing) return existing
   const now = Date.now()
   const row: CustomEngineRow = {
-    id: crypto.randomUUID(),
+    id,
     name: 'Stockfish 19 · WASM',
     source: BUNDLED_STOCKFISH_PREFIX + '19-lite-single',
     protocol: 'uci',
