@@ -28,6 +28,13 @@ describe('settings in backups', () => {
     expect(settingsPatch({ chessComCheckIntervalHours: 1.5 }, current).chessComCheckIntervalHours).toBeUndefined()
   })
 
+  it('validates sound volume and haptic strength in backups', () => {
+    expect(settingsPatch({ soundVolume: 0, hapticIntensity: 'light' }, current)).toEqual({ soundVolume: 0, hapticIntensity: 'light' })
+    expect(settingsPatch({ soundVolume: 100, hapticIntensity: 'strong' }, current)).toEqual({ soundVolume: 100, hapticIntensity: 'strong' })
+    expect(settingsPatch({ soundVolume: -1, hapticIntensity: 'extreme' }, current)).toEqual({})
+    expect(settingsPatch({ soundVolume: 101 }, current)).toEqual({})
+  })
+
   it('ignores a backup without settings', () => {
     expect(settingsPatch(undefined, current)).toEqual({})
   })
@@ -38,6 +45,12 @@ describe('saved settings on load', () => {
 
   it('uses a daily Chess.com refresh interval by default for older saves', () => {
     expect(mergeSettings({}, defaults).chessComCheckIntervalHours).toBe(24)
+  })
+
+  it('supplies safe defaults for the new sound controls on older saves', () => {
+    const merged = mergeSettings({}, defaults)
+    expect(merged.soundVolume).toBe(90)
+    expect(merged.hapticIntensity).toBe('medium')
   })
 
   it('keeps new assist flags at their default when an old save lacks them', () => {
