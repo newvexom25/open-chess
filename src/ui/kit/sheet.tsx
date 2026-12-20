@@ -121,7 +121,7 @@ export function Sheet({
       onClose={() => latest.current.open && requestClose()}
       onPointerDown={(e) => (pressedOutside.current = outside(e))}
       onClick={(e) => pressedOutside.current && outside(e) && requestClose()}
-      className={`mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-t-xl border-0 bg-panel p-5 pb-[calc(1.25rem+var(--inset-bottom))] text-fg shadow-[0_12px_32px_rgb(0_0_0/0.35)] sm:m-auto sm:max-w-[420px] sm:rounded-xl sm:pb-5 ${SHEET_MOTION}`}
+      className={`mx-0 mt-auto mb-0 max-h-[calc(100dvh-var(--inset-top)-var(--inset-bottom)-1rem)] w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain min-w-0 rounded-t-xl border-0 bg-panel p-4 sm:p-5 pb-[calc(1.25rem+var(--inset-bottom))] text-fg shadow-[0_12px_32px_rgb(0_0_0/0.35)] sm:m-auto sm:max-w-[420px] sm:rounded-xl sm:pb-5 ${SHEET_MOTION}`}
     >
       {mounted && (
         <>
