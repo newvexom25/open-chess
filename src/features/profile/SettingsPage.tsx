@@ -48,10 +48,10 @@ export default function SettingsPage() {
                 { value: 'classic', label: 'Classic' },
                 { value: 'premium', label: 'Premium · Black' },
                 { value: 'premium-blue', label: 'Premium Blue' },
-                { value: 'light', label: 'Light · Cream & Black' },
+                { value: 'light', label: 'Premium · Ivory & Black' },
               ]}
             />
-            <p className="mt-1 text-xs text-fg-3">Choose the complete app palette. Light uses a creamy off-white with charcoal and black surfaces for softer contrast. Board-square and piece choices stay independent.</p>
+            <p className="mt-1 text-xs text-fg-3">Choose the complete app palette. Premium Ivory uses warm porcelain surfaces, layered stone greys, and black accents. Board-square and piece choices stay independent.</p>
           </div>
           <div>
             <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.board')}</div>
