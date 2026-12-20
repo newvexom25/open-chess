@@ -35,6 +35,7 @@ import { saveTextFile } from '../../ui/files'
 import { fmtDecimal, localDay } from '../../i18n/format'
 import { PieceIcon } from '../../board/PieceIcon'
 import { addOutcome, emptyWdl, gameOutcome, gameSpeed, outcomeScore, SPEEDS, userAccuracy, wdlGames, type Wdl } from './gameFilter'
+import { QUALITIES, type Quality } from '../../chess/quality'
 
 /** The one sign for "no figure yet", everywhere on the page. */
 const NONE = '–'
@@ -78,7 +79,7 @@ export default function Profile() {
     const chessComEvaluation: { date: number; rating: number }[] = []
     const chessComRatingHistory: { date: number; rating: number }[] = []
     let chessComUserMoves = 0
-    let chessComBlunders = 0
+    const chessComQualityCounts = Object.fromEntries(QUALITIES.map((quality) => [quality, 0])) as Record<Quality, number>
     const attemptsDone = db.puzzleAttempts.orderBy('date').each((a) => {
       if (a.deleted) return
       if (a.solved) solvedIds.add(a.puzzleId)
@@ -105,9 +106,10 @@ export default function Profile() {
           chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
         }
         if (g.review?.moves.length) {
-          const userMoves = g.review.moves.filter((move) => move.color === uc)
+          // Match clone statistics: count graded moves, excluding opening-book and forced moves.
+          const userMoves = g.review.moves.filter((move) => move.color === uc && move.quality !== 'book' && move.quality !== 'forced')
           chessComUserMoves += userMoves.length
-          chessComBlunders += userMoves.filter((move) => move.quality === 'blunder').length
+          for (const move of userMoves) chessComQualityCounts[move.quality]++
         }
       }
       // imported games of other players have no side and are not the user's; two-player games on this device are
@@ -192,8 +194,9 @@ export default function Profile() {
       chessComEvaluation: chessComEvaluation.sort((a, b) => a.date - b.date),
       chessComRatingHistory: chessComRatingHistory.sort((a, b) => a.date - b.date),
       chessComUserMoves,
-      chessComBlunders,
-      chessComBlundersPer100: chessComUserMoves ? (chessComBlunders / chessComUserMoves) * 100 : null,
+      chessComQualityCounts,
+      chessComBlunders: chessComQualityCounts.blunder,
+      chessComBlundersPer100: chessComUserMoves ? (chessComQualityCounts.blunder / chessComUserMoves) * 100 : null,
       vsBots,
       openings,
       results,
@@ -457,10 +460,31 @@ export default function Profile() {
 
         <Panel className="p-4">
           <SectionTitle className="mb-3">Chess.com move quality</SectionTitle>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <Stat label="Your blunders" value={data && fmt.int(data.chessComBlunders)} />
+          <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-4">
             <Stat label="Blunders per 100 moves" value={data && (data.chessComBlundersPer100 !== null ? fmtDecimal(data.chessComBlundersPer100) : NONE)} sub={data && data.chessComUserMoves ? `Based on ${fmt.int(data.chessComUserMoves)} reviewed moves` : 'Analyse imported games to calculate this rate.'} />
+            <Stat label="Graded moves" value={data && fmt.int(data.chessComUserMoves)} />
           </dl>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+            {([
+              ['Brilliant', 'brilliant'],
+              ['Great', 'great'],
+              ['Best', 'best'],
+              ['Excellent', 'excellent'],
+              ['Good', 'good'],
+              ['Inaccuracy', 'inaccuracy'],
+              ['Mistake', 'mistake'],
+              ['Missed win', 'miss'],
+              ['Blunder', 'blunder'],
+            ] as const).map(([label, quality]) => (
+              <Stat
+                key={quality}
+                label={label}
+                value={data && fmt.int(data.chessComQualityCounts[quality])}
+                sub={data && data.chessComUserMoves ? `${fmtDecimal((data.chessComQualityCounts[quality] / data.chessComUserMoves) * 100)}% of graded moves` : undefined}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-fg-3">Counts use your reviewed moves only. Opening-book and forced moves are excluded, matching clone statistics.</p>
         </Panel>
 
         <Panel className="p-4">
