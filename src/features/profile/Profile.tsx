@@ -308,6 +308,8 @@ export default function Profile() {
     let timer: ReturnType<typeof setTimeout> | undefined
     let controller: AbortController | undefined
     let stopped = false
+    const storageKey = `oc-chesscom-last-check:${username.toLocaleLowerCase()}`
+    const intervalMs = chessComCheckIntervalHours * 60 * 60 * 1000
     const check = () => {
       controller = new AbortController()
       setOnlineStatus('loading')
@@ -329,10 +331,25 @@ export default function Profile() {
           if (!stopped && !controller?.signal.aborted) setOnlineStatus('error')
         })
         .finally(() => {
-          if (!stopped) timer = setTimeout(check, chessComCheckIntervalHours * 60 * 60 * 1000)
+          if (!stopped) {
+            try {
+              localStorage.setItem(storageKey, String(Date.now()))
+            } catch {
+              // Storage may be disabled in a restricted WebView; the in-memory timer still works.
+            }
+            timer = setTimeout(check, intervalMs)
+          }
         })
     }
-    void check()
+    let lastCheck = 0
+    try {
+      const saved = Number(localStorage.getItem(storageKey))
+      if (Number.isFinite(saved) && saved > 0) lastCheck = saved
+    } catch {
+      // Storage may be disabled in a restricted WebView; perform the first check immediately.
+    }
+    const delay = Math.max(0, intervalMs - Math.max(0, Date.now() - lastCheck))
+    timer = setTimeout(check, delay)
     return () => {
       stopped = true
       if (timer) clearTimeout(timer)
