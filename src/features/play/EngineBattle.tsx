@@ -319,8 +319,8 @@ export default function EngineBattle() {
         </Panel>
 
         <BoardLayout
-          top={<PlayerBar name={blackChoice.label} rating={ratingLabel(blackChoice)} color="b" captured={[]} turn={running && viewPly % 2 === 0 ? 'Thinking' : undefined} />}
-          bottom={<PlayerBar name={whiteChoice.label} rating={ratingLabel(whiteChoice)} color="w" captured={[]} turn={running && viewPly % 2 === 1 ? 'Thinking' : undefined} />}
+          top={<PlayerBar name={blackChoice.label} rating={ratingLabel(blackChoice)} color="b" captured={[]} turn={running && viewPly % 2 === 1 ? 'Thinking' : undefined} />}
+          bottom={<PlayerBar name={whiteChoice.label} rating={ratingLabel(whiteChoice)} color="w" captured={[]} turn={running && viewPly % 2 === 0 ? 'Thinking' : undefined} />}
           board={<Board fen={shownFen} orientation="w" movable="none" lastMove={shownMove ? [shownMove.from, shownMove.to] : null} />}
           evalBar={<EvalBar score={shownScore} />}
           above={<EvalStrip score={shownScore} />}
