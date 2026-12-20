@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const navigate = useNavigate()
   const customEngines = useLiveQuery(() => db.customEngines.orderBy('createdAt').toArray(), [])
   const s = useSettings()
+  const chessComIntervalLabel = s.chessComCheckIntervalHours === 720 ? '1 month' : s.chessComCheckIntervalHours % 24 === 0 ? `${s.chessComCheckIntervalHours / 24} days` : `${s.chessComCheckIntervalHours} hours`
   // the token is pasted from another page: showing it lets the player check what was pasted
   const [showToken, setShowToken] = useState(false)
   return (
@@ -210,6 +211,24 @@ export default function SettingsPage() {
               className="mt-2 w-full accent-[var(--accent)]"
             />
             <p className="text-sm text-fg-3">{t('settings.reviewDepthHelp')}</p>
+          </div>
+          <div>
+            <label htmlFor="chesscom-check-interval" className="flex items-center justify-between gap-3 font-semibold">
+              <span>Chess.com progression check</span>
+              <span className="tabular text-fg-2">{chessComIntervalLabel}</span>
+            </label>
+            <input
+              id="chesscom-check-interval"
+              type="range"
+              min={1}
+              max={720}
+              step={1}
+              value={s.chessComCheckIntervalHours}
+              onChange={(e) => s.set({ chessComCheckIntervalHours: Number(e.target.value) })}
+              className="mt-2 w-full accent-[var(--accent)]"
+            />
+            <div className="flex justify-between gap-2 text-xs text-fg-3"><span>Every hour</span><span>Every month</span></div>
+            <p className="mt-1 text-sm text-fg-3">Refreshes public Chess.com ratings while the Profile screen is open. OpenChess does not run scheduled checks after the app is closed.</p>
           </div>
           <div>
             <label htmlFor="lichess-token" className="font-semibold">
