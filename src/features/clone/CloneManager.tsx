@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowsClockwise, Trash, UsersThree } from '@phosphor-icons/react'
-import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, SectionTitle, toast, useOnline } from '../../ui/kit'
+import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, SectionTitle, Sheet, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import { db, type CloneRow } from '../../db/db'
 import { sharedEngine } from '../../engine/engine'
@@ -30,12 +30,12 @@ export default function CloneManager() {
   const [username, setUsername] = useState(() => remembered(source))
   const [period, setPeriod] = useState<ClonePeriod>('year')
   const [customName, setCustomName] = useState('')
-  const [customElo, setCustomElo] = useState('')
   const [progress, setProgress] = useState<BuildProgress | null>(null)
   /** what failed; `retry` repeats the build that failed */
   const [error, setError] = useState<{ text: string; retry?: () => void } | null>(null)
   const [removing, setRemoving] = useState<CloneRow | null>(null)
   const [view, setView] = useState<'create' | 'list'>('create')
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const abort = useRef<AbortController | null>(null)
   /** how far the build had got, so a failure is blamed on the right step */
   const step = useRef<BuildProgress['step']>('download')
@@ -79,9 +79,9 @@ export default function CloneManager() {
     try {
       const row = await buildClone(opts, sharedEngine(), report, ctrl.signal)
       if (ctrl.signal.aborted) return
-      if (opts.elo !== undefined) row.customElo = opts.elo
       await db.clones.put(row)
       toast(t('clone.ready', { name: row.name }), 'success')
+      setOptionsOpen(false)
     } catch (e) {
       if (ctrl.signal.aborted) return
       setError(failure(e, opts))
@@ -96,8 +96,7 @@ export default function CloneManager() {
   const nameFor = (s: CloneSource, user: string, p: ClonePeriod) => (s === 'local' ? t(`clone.selfName.${p}`) : user.trim())
   const create = () => {
     if (source !== 'local') rememberUser(source, username.trim())
-    const elo = customElo.trim() ? Number(customElo) : undefined
-    void run({ source, username: source === 'local' ? 'local' : username.trim(), period, name: customName.trim() || nameFor(source, username, period), elo })
+    void run({ source, username: source === 'local' ? 'local' : username.trim(), period, name: customName.trim() || nameFor(source, username, period) })
   }
   const busy = !!progress
 
@@ -106,20 +105,28 @@ export default function CloneManager() {
       <PageHeader title={t('clone.title')} back="/play?tab=clones" />
       <div className="grid gap-4 px-4 lg:px-6">
         <Segmented value={view} onChange={setView} options={[{ value: 'create', label: t('clone.create') }, { value: 'list', label: t('clone.yours') }]} />
-        {view === 'create' && <Panel className="p-4">
-          {/* a form, so Enter in the username field creates the clone */}
+        {view === 'create' && (
+          <Panel className="grid gap-3 p-4">
+            <div>
+              <h2 className="font-bold">{t('clone.create')}</h2>
+              <p className="mt-1 text-sm text-fg-3">{t('clone.intro')}</p>
+            </div>
+            <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => setOptionsOpen(true)}>
+              <UsersThree size={20} weight="bold" /> Configure clone
+            </button>
+            <p className="text-xs text-fg-3">{t('clone.note')}</p>
+          </Panel>
+        )}
+        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Clone options">
           <form
-            className="space-y-4"
+            className="grid min-w-0 gap-4"
             onSubmit={(e) => {
               e.preventDefault()
               if (!busy && (source === 'local' || username.trim())) create()
             }}
           >
-            <p className="text-fg-2">{t('clone.intro')}</p>
-            {/* a disabled fieldset locks every choice (source buttons too) while a clone is built */}
             <fieldset disabled={busy} className="min-w-0 space-y-4">
               <Segmented
-                className={busy ? 'opacity-45 [&_button]:cursor-not-allowed' : ''}
                 label={t('clone.source')}
                 value={source}
                 onChange={setSource}
@@ -131,54 +138,43 @@ export default function CloneManager() {
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 {source !== 'local' && (
-                  <label className="text-sm font-semibold text-fg-3">
+                  <label className="grid min-w-0 gap-1 text-sm font-semibold text-fg-3">
                     {t('import.username')}
                     <input
-                      className="field mt-1"
+                      className="field min-w-0"
                       value={username}
-                      onChange={(e) => {
-                        setUsername(e.target.value)
-                        // the notice and its Retry were about the request that failed, not the one being written now
-                        setError(null)
-                      }}
+                      onChange={(e) => { setUsername(e.target.value); setError(null) }}
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck={false}
                     />
                   </label>
                 )}
-                <div className="grid gap-1 text-sm font-semibold text-fg-3">
+                <label className="grid gap-1 text-sm font-semibold text-fg-3">
                   {t('clone.period')}
                   <Picker value={period} onChange={(value) => { setPeriod(value); setError(null) }} options={PERIODS.map((p) => ({ value: p, label: t(`clone.periods.${p}`) }))} />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-sm font-semibold text-fg-3">Bot name
-                  <input className="field" value={customName} onChange={(e) => setCustomName(e.target.value.slice(0, 32))} placeholder={nameFor(source, username, period)} maxLength={32} />
-                </label>
-                <label className="grid gap-1 text-sm font-semibold text-fg-3">Playing rating (optional)
-                  <input className="field tabular" type="number" min={100} max={3200} step={50} value={customElo} onChange={(e) => setCustomElo(e.target.value)} placeholder="Use estimated rating" />
                 </label>
               </div>
+              <label className="grid gap-1 text-sm font-semibold text-fg-3">
+                Bot name
+                <input className="field" value={customName} onChange={(e) => setCustomName(e.target.value.slice(0, 32))} placeholder={nameFor(source, username, period)} maxLength={32} />
+              </label>
             </fieldset>
             {progress ? (
               <div className="flex flex-wrap items-center gap-3" role="status">
                 <span className="min-w-0 flex-1 text-ui text-fg-2">
                   {progress.step === 'download' ? t('clone.downloading', { count: progress.done }) : t('clone.analysing', { done: progress.done + 1, total: progress.total })}
                 </span>
-                <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-                  {t('common.cancel')}
-                </button>
+                <button type="button" className="btn" onClick={() => abort.current?.abort()}>{t('common.cancel')}</button>
               </div>
             ) : (
-              <button type="submit" className="btn btn-primary" disabled={(source !== 'local' && !username.trim()) || (!!customElo.trim() && (!Number.isFinite(Number(customElo)) || Number(customElo) < 100 || Number(customElo) > 3200))}>
+              <button type="submit" className="btn btn-primary" disabled={source !== 'local' && !username.trim()}>
                 <UsersThree size={20} weight="bold" /> {t('clone.create')}
               </button>
             )}
             {error && <ErrorNotice text={error.text} onRetry={error.retry} />}
-            <p className="text-xs text-fg-3">{t('clone.note')}</p>
           </form>
-        </Panel>}
+        </Sheet>
 
         {view === 'list' && <section>
           <SectionTitle className="mb-2">{t('clone.yours')}</SectionTitle>
@@ -195,7 +191,7 @@ export default function CloneManager() {
                   busy={busy}
                   saved={saved}
                   onPlay={(to) => guard(`clone-${c.id}`, () => nav(to))}
-                  onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id, elo: c.customElo })}
+                  onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id })}
                   onDelete={() => setRemoving(c)}
                 />
               ))}
@@ -248,7 +244,7 @@ function CloneCard({
         <BotAvatar bot={bot} size={48} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-lg font-extrabold">
-            {clone.name} <span className="tabular font-semibold text-fg-3">{clone.customElo ?? clone.elo}</span>
+            {clone.name}
           </div>
           <div className="text-sm text-fg-3">
             {t(`clone.sources.${clone.source}`)} · {t(`clone.periods.${clone.period}`)} · {t('clone.games', { count: clone.games })}
