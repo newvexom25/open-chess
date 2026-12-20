@@ -11,6 +11,7 @@ export type Quality =
   | 'best'
   | 'excellent'
   | 'good'
+  | 'tricky'
   | 'book'
   | 'inaccuracy'
   | 'mistake'
@@ -24,6 +25,7 @@ export const QUALITY_ORDER: Quality[] = [
   'best',
   'excellent',
   'good',
+  'tricky',
   'book',
   'inaccuracy',
   'mistake',
@@ -47,6 +49,7 @@ export const QUALITIES: Quality[] = [...QUALITY_ORDER, 'forced']
 export const QUALITY_SYMBOL: Partial<Record<Quality, string>> = {
   brilliant: '!!',
   great: '!',
+  tricky: '!?',
   inaccuracy: '?!',
   mistake: '?',
   blunder: '??',
