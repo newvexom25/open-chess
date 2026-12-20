@@ -60,8 +60,22 @@ export function App() {
   const highContrast = useSettings((s) => s.highContrast)
   useEffect(() => applyDocumentSettings({ theme: displayTheme, skin, board, lang, pieces, highContrast }), [displayTheme, skin, board, lang, pieces, highContrast])
   useEffect(() => {
-    if (Capacitor.getPlatform() === 'android') void LauncherIcon.setIcon({ skin }).catch(() => {})
-  }, [skin])
+    if (Capacitor.getPlatform() !== 'android') return
+    let disposed = false
+    let listener: { remove: () => Promise<void> } | undefined
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) return
+      // Apply the selected launcher icon only after the app has left the foreground.
+      void LauncherIcon.setIcon({ skin: useSettings.getState().skin }).catch(() => {})
+    }).then((handle) => {
+      if (disposed) void handle.remove()
+      else listener = handle
+    }).catch(() => {})
+    return () => {
+      disposed = true
+      if (listener) void listener.remove()
+    }
+  }, [])
   useEffect(() => startSync(), [])
   useEffect(() => requestPersistentStorage(), [])
   const soundSet = useSettings((s) => s.soundSet)
