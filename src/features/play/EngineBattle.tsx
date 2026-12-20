@@ -8,7 +8,7 @@ import { EvalBar, EvalStrip, ScoreChip } from '../../board/EvalBar'
 import { MoveList } from '../../board/MoveList'
 import { PlayerBar } from '../../board/PlayerBar'
 import { QualityIcon } from '../../board/QualityIcon'
-import { Engine } from '../../engine/engine'
+import { Engine, type Score } from '../../engine/engine'
 import { customEngineWorker } from '../../engine/customEngines'
 import { db, type CloneRow, type CustomBotRow, type CustomEngineRow } from '../../db/db'
 import { BOTS, playAtElo } from '../play/bots'
@@ -120,6 +120,7 @@ export default function EngineBattle() {
   const [message, setMessage] = useState('Choose two opponents and start a match.')
   const [reviewProgress, setReviewProgress] = useState<{ done: number; total: number } | null>(null)
   const [review, setReview] = useState<BattleReview | null>(null)
+  const [liveScore, setLiveScore] = useState<Score | undefined>()
   const cancel = useRef(false)
   const engines = useRef<RunningEngine[]>([])
   const reviewEngine = useRef<Engine | null>(null)
@@ -137,7 +138,7 @@ export default function EngineBattle() {
   const blackChoice = choiceFor(black)
   const shownFen = positionHistory[Math.min(viewPly, positionHistory.length - 1)] ?? START_FEN
   const shownMove = viewPly > 0 ? moves[viewPly - 1] : undefined
-  const shownScore = review?.positions[Math.min(viewPly, review.positions.length - 1)]?.score
+  const shownScore = review ? review.positions[Math.min(viewPly, review.positions.length - 1)]?.score : liveScore
   const whiteStats = review ? countQualities(review.moves, 'w') : null
   const blackStats = review ? countQualities(review.moves, 'b') : null
   const sans = moves.map((move) => move.san)
@@ -149,6 +150,7 @@ export default function EngineBattle() {
     setRunning(true)
     setReviewing(false)
     setReview(null)
+    setLiveScore(undefined)
     setReviewProgress(null)
     setMoves([])
     setPositionHistory([START_FEN])
@@ -229,6 +231,20 @@ export default function EngineBattle() {
         setMoves(recorded.slice())
         setPositionHistory(fens.slice())
         setViewPly(ply)
+        setLiveScore(undefined)
+        // Search the position with the engine that just moved while its opponent is thinking.
+        // This keeps the evaluation bar live without blocking the opponent's turn.
+        const evalPly = recorded.length
+        const history = { startFen: START_FEN, moves: recorded.map((move) => move.uci) }
+        void players[side].engine.search(game.fen(), {
+          movetime: Math.max(40, Math.min(120, Math.floor(thinkMs * 0.2))),
+          multipv: 1,
+          history,
+        }).then((result) => {
+          if (!cancel.current && recorded.length === evalPly && !result.stopped && result.lines[0]) {
+            setLiveScore(result.lines[0].score)
+          }
+        }).catch(() => {})
       }
 
       if (cancel.current) finalMessage = 'Match stopped.'
