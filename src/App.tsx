@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { App as CapApp } from '@capacitor/app'
+import { registerPlugin } from '@capacitor/core'
 import { Capacitor } from '@capacitor/core'
 import { useTranslation } from 'react-i18next'
 import { StatusBar, Style } from '@capacitor/status-bar'
@@ -13,6 +14,11 @@ import { startSync } from './sync/sync'
 import { preloadSounds } from './chess/sounds'
 import { onShare, useSharedPgn } from './features/import/shared'
 import { APP_ROUTES } from './ui/routes'
+
+interface LauncherIconPlugin {
+  setIcon(options: { skin: 'classic' | 'premium' | 'premium-blue' | 'light' }): Promise<void>
+}
+const LauncherIcon = registerPlugin<LauncherIconPlugin>('LauncherIcon')
 
 /** Android hardware back button closes the open sheet or menu first, then follows router history. */
 function BackButton() {
@@ -53,6 +59,9 @@ export function App() {
   const pieces = useSettings((s) => s.pieces)
   const highContrast = useSettings((s) => s.highContrast)
   useEffect(() => applyDocumentSettings({ theme: displayTheme, skin, board, lang, pieces, highContrast }), [displayTheme, skin, board, lang, pieces, highContrast])
+  useEffect(() => {
+    if (Capacitor.getPlatform() === 'android') void LauncherIcon.setIcon({ skin }).catch(() => {})
+  }, [skin])
   useEffect(() => startSync(), [])
   useEffect(() => requestPersistentStorage(), [])
   const soundSet = useSettings((s) => s.soundSet)
