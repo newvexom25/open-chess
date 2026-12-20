@@ -56,6 +56,7 @@ export default function Profile() {
   const lang = useSettings((s) => s.lang)
   const profileName = useSettings((s) => s.profileName)
   const chessComUsername = useSettings((s) => s.chessComUsername)
+  const chessComCheckIntervalHours = useSettings((s) => s.chessComCheckIntervalHours)
   const reviewDepth = useSettings((s) => s.reviewDepth)
   const setSettings = useSettings((s) => s.set)
   const [onlineRatings, setOnlineRatings] = useState<{ rapid?: number; blitz?: number; bullet?: number } | null>(null)
@@ -75,6 +76,7 @@ export default function Profile() {
     const solvedIds = new Set<string>()
     const history: { date: number; rating: number }[] = []
     const chessComEvaluation: { date: number; rating: number }[] = []
+    const chessComRatingHistory: { date: number; rating: number }[] = []
     const attemptsDone = db.puzzleAttempts.orderBy('date').each((a) => {
       if (a.deleted) return
       if (a.solved) solvedIds.add(a.puzzleId)
@@ -93,9 +95,13 @@ export default function Profile() {
     const gamesDone = db.games.each((g) => {
       if (g.deleted) return
       const uc = g.userColor
-      if (g.source === 'chesscom' && uc && !g.variant && g.review?.curve.length) {
-        const points = uc === 'w' ? g.review.curve : g.review.curve.map((value) => 100 - value)
-        chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
+      if (g.source === 'chesscom' && uc && !g.variant) {
+        const playerRating = uc === 'w' ? g.whiteElo : g.blackElo
+        if (typeof playerRating === 'number' && Number.isFinite(playerRating)) chessComRatingHistory.push({ date: g.date, rating: playerRating })
+        if (g.review?.curve.length) {
+          const points = uc === 'w' ? g.review.curve : g.review.curve.map((value) => 100 - value)
+          chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
+        }
       }
       // imported games of other players have no side and are not the user's; two-player games on this device are
       if (uc || g.source === 'local') gamesPlayed++
@@ -177,6 +183,7 @@ export default function Profile() {
       rushBest: Math.max(0, ...Object.entries(rush).flatMap(([k, v]) => (k === 'streak' ? [] : [v]))),
       history,
       chessComEvaluation: chessComEvaluation.sort((a, b) => a.date - b.date),
+      chessComRatingHistory: chessComRatingHistory.sort((a, b) => a.date - b.date),
       vsBots,
       openings,
       results,
@@ -243,7 +250,8 @@ export default function Profile() {
     activeAnalysis.current = signal
     try {
       const all = await db.games.where('source').equals('chesscom').filter((game) => !game.deleted && !game.variant && !!game.userColor).toArray()
-      const pending = all.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId == null))
+      const sample = all.sort((a, b) => b.date - a.date).slice(0, 50)
+      const pending = sample.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId == null))
       setGameTask({ kind: 'analysis', done: 0, total: pending.length })
       let failed = 0
       for (let i = 0; i < pending.length; i++) {
@@ -297,27 +305,40 @@ export default function Profile() {
       setOnlineStatus('idle')
       return
     }
-    const controller = new AbortController()
-    setOnlineStatus('loading')
-    fetch(`https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Chess.com profile unavailable')
-        return response.json() as Promise<Record<string, { last?: { rating?: number } }>>
-      })
-      .then((stats) => {
-        if (controller.signal.aborted) return
-        const rating = (key: string) => {
-          const value = stats[key]?.last?.rating
-          return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-        }
-        setOnlineRatings({ rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') })
-        setOnlineStatus('ready')
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setOnlineStatus('error')
-      })
-    return () => controller.abort()
-  }, [chessComUsername])
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let controller: AbortController | undefined
+    let stopped = false
+    const check = () => {
+      controller = new AbortController()
+      setOnlineStatus('loading')
+      fetch(`https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`, { signal: controller.signal })
+        .then((response) => {
+          if (!response.ok) throw new Error('Chess.com profile unavailable')
+          return response.json() as Promise<Record<string, { last?: { rating?: number } }>>
+        })
+        .then((stats) => {
+          if (stopped || controller?.signal.aborted) return
+          const rating = (key: string) => {
+            const value = stats[key]?.last?.rating
+            return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+          }
+          setOnlineRatings({ rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') })
+          setOnlineStatus('ready')
+        })
+        .catch(() => {
+          if (!stopped && !controller?.signal.aborted) setOnlineStatus('error')
+        })
+        .finally(() => {
+          if (!stopped) timer = setTimeout(check, chessComCheckIntervalHours * 60 * 60 * 1000)
+        })
+    }
+    void check()
+    return () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+      controller?.abort()
+    }
+  }, [chessComUsername, chessComCheckIntervalHours])
 
   return (
     <div className="mx-auto max-w-4xl pb-8">
@@ -366,6 +387,17 @@ export default function Profile() {
           )}
           {gameTaskError && <p role="alert" className="text-sm text-danger">{gameTaskError}</p>}
           {data && <p className="text-xs text-fg-3">{data.chessComEvaluation.length} imported games have a stored local evaluation. Analysis depth: {reviewDepth}.</p>}
+        </Panel>
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com rating progression</SectionTitle>
+          {!data ? (
+            <Skeleton className="h-40 rounded-ui" />
+          ) : data.chessComRatingHistory.length > 1 ? (
+            <RatingChart points={data.chessComRatingHistory} lang={lang} label="Chess.com rating" />
+          ) : (
+            <EmptyState className="p-0" text="Import public Chess.com games with player ratings to build this progression graph." />
+          )}
+          <p className="mt-2 text-xs text-fg-3">This chart follows the rating recorded on each imported game. The evaluation graph below remains available separately.</p>
         </Panel>
         <Panel className="p-4">
           <SectionTitle className="mb-3">Chess.com evaluation history</SectionTitle>
