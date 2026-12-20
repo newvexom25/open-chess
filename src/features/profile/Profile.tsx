@@ -77,6 +77,8 @@ export default function Profile() {
     const history: { date: number; rating: number }[] = []
     const chessComEvaluation: { date: number; rating: number }[] = []
     const chessComRatingHistory: { date: number; rating: number }[] = []
+    let chessComUserMoves = 0
+    let chessComBlunders = 0
     const attemptsDone = db.puzzleAttempts.orderBy('date').each((a) => {
       if (a.deleted) return
       if (a.solved) solvedIds.add(a.puzzleId)
@@ -101,6 +103,11 @@ export default function Profile() {
         if (g.review?.curve.length) {
           const points = uc === 'w' ? g.review.curve : g.review.curve.map((value) => 100 - value)
           chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
+        }
+        if (g.review?.moves.length) {
+          const userMoves = g.review.moves.filter((move) => move.color === uc)
+          chessComUserMoves += userMoves.length
+          chessComBlunders += userMoves.filter((move) => move.quality === 'blunder').length
         }
       }
       // imported games of other players have no side and are not the user's; two-player games on this device are
@@ -184,6 +191,9 @@ export default function Profile() {
       history,
       chessComEvaluation: chessComEvaluation.sort((a, b) => a.date - b.date),
       chessComRatingHistory: chessComRatingHistory.sort((a, b) => a.date - b.date),
+      chessComUserMoves,
+      chessComBlunders,
+      chessComBlundersPer100: chessComUserMoves ? (chessComBlunders / chessComUserMoves) * 100 : null,
       vsBots,
       openings,
       results,
@@ -212,24 +222,26 @@ export default function Profile() {
     importController.current = controller
     taskCancelled.current = false
     setGameTaskError(null)
-    setGameTask({ kind: 'import', done: 0, total: 0 })
+    setGameTask({ kind: 'import', done: 0, total: 50 })
     try {
       const archives = await chesscomArchives(username, controller.signal)
-      setGameTask({ kind: 'import', done: 0, total: archives.length })
       let imported = 0
-      for (let i = 0; i < archives.length; i++) {
+      let processed = 0
+      // Archives are newest-first and each month is newest-first. Stop after the 50 newest
+      // eligible standard games, rather than mistaking the number of monthly archive URLs for games.
+      for (let i = 0; i < archives.length && processed < 50; i++) {
         if (taskCancelled.current) break
-        // Chess.com PubAPI requests are deliberately sequential to avoid rate limits.
         const monthGames = await chesscomMonth(archives[i], controller.signal)
         for (const remote of monthGames) {
-          if (taskCancelled.current) break
+          if (taskCancelled.current || processed >= 50) break
           const existing = await db.games.where('externalId').equals(remote.externalId).filter((row) => !row.deleted).first()
           await importRemote(remote, username)
           if (!existing) imported++
+          processed++
+          setGameTask({ kind: 'import', done: processed, total: 50, current: archives[i].slice(-7) })
         }
-        setGameTask({ kind: 'import', done: i + 1, total: archives.length, current: archives[i].slice(-7) })
       }
-      if (!taskCancelled.current) toast('Imported ' + imported + ' new Chess.com games.', 'success')
+      if (!taskCancelled.current) toast('Imported ' + imported + ' new games from ' + processed + ' recent Chess.com games.', 'success')
     } catch (error) {
       if (!taskCancelled.current) {
         const message = error instanceof Error ? error.message : 'Chess.com games could not be imported.'
@@ -389,7 +401,7 @@ export default function Profile() {
         </Panel>
         <Panel className="grid gap-3 p-4">
           <SectionTitle>Chess.com game history</SectionTitle>
-          <p className="text-sm text-fg-3">Import every public archive month for this username, then analyse those games locally with OpenChess's Stockfish engine. Requests are made one month at a time.</p>
+          <p className="text-sm text-fg-3">Import the 50 newest eligible public Chess.com games, then analyse all imported games locally with OpenChess's Stockfish engine. Monthly archives are fetched sequentially.</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button className="btn btn-primary w-full" disabled={!chessComUsername.trim() || !!gameTask} onClick={() => void importAllChessComGames()}>
               <DownloadSimple size={18} weight="bold" /> Import all public games
@@ -401,7 +413,7 @@ export default function Profile() {
           {gameTask && (
             <div className="grid gap-2 rounded-lg bg-panel-2 p-3">
               <div className="flex items-center justify-between gap-3 text-sm font-semibold">
-                <span>{gameTask.kind === 'import' ? 'Importing monthly archives' : 'Analysing games locally'}</span>
+                <span>{gameTask.kind === 'import' ? 'Importing recent games' : 'Analysing games locally'}</span>
                 <span className="tabular">{gameTask.done}/{gameTask.total}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-raise">
@@ -441,6 +453,14 @@ export default function Profile() {
         <Panel className="grid grid-cols-2 divide-x divide-line overflow-hidden">
           <RatingBlock to="/puzzles" label={t('profile.puzzleRating')} value={data ? fmt.int(data.rating) : undefined} />
           <RatingBlock to="/league" label={t('profile.leagueRating')} value={leagueValue} sub={leagueSub} />
+        </Panel>
+
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com move quality</SectionTitle>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Stat label="Your blunders" value={data && fmt.int(data.chessComBlunders)} />
+            <Stat label="Blunders per 100 moves" value={data && (data.chessComBlundersPer100 !== null ? fmtDecimal(data.chessComBlundersPer100) : NONE)} sub={data && data.chessComUserMoves ? `Based on ${fmt.int(data.chessComUserMoves)} reviewed moves` : 'Analyse imported games to calculate this rate.'} />
+          </dl>
         </Panel>
 
         <Panel className="p-4">
