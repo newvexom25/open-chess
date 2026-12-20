@@ -43,6 +43,8 @@ export interface Bot {
   tempo?: number
   /** source for a locally installed single-file browser Worker engine */
   customEngineSource?: string
+  /** Matching local WebAssembly binary for a two-file imported browser engine. */
+  customEngineWasm?: Blob
   /** Protocol spoken by the worker; defaults to UCI for older saved engines. */
   customEngineProtocol?: 'uci' | 'xboard'
   customEngineId?: string
