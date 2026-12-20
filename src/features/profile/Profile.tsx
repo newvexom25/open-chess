@@ -16,7 +16,8 @@ import {
 } from '@phosphor-icons/react'
 import { EmptyState, LinkRow, PageHeader, Panel, RowChevron, SectionTitle, Skeleton, SkeletonText, TimeAgo, toast, timeAgo } from '../../ui/kit'
 import { db, kvGet } from '../../db/db'
-import { sharedEngine } from '../../engine/engine'
+import { Engine, sharedEngine } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
 import { chesscomArchives, chesscomMonth, importRemote } from '../import/sources'
 import { analyzeGame, chessAnalyst, parseGame } from '../review/analyze'
 import { botGameDays } from '../../db/games'
@@ -59,6 +60,7 @@ export default function Profile() {
   const chessComUsername = useSettings((s) => s.chessComUsername)
   const chessComCheckIntervalHours = useSettings((s) => s.chessComCheckIntervalHours)
   const reviewDepth = useSettings((s) => s.reviewDepth)
+  const reviewEngineId = useSettings((s) => s.reviewEngineId)
   const setSettings = useSettings((s) => s.set)
   const [onlineRatings, setOnlineRatings] = useState<{ rapid?: number; blitz?: number; bullet?: number } | null>(null)
   const [onlineStatus, setOnlineStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -67,6 +69,8 @@ export default function Profile() {
   const taskCancelled = useRef(false)
   const importController = useRef<AbortController | null>(null)
   const activeAnalysis = useRef<{ cancelled: boolean } | null>(null)
+  const activeReviewEngine = useRef<Engine | null>(null)
+  const activeReviewCleanup = useRef<(() => void) | null>(null)
   const fmt = useNumbers(lang)
   const league = useLeague()
   const streak = useLiveQuery(async () => goalProgress(await db.puzzleAttempts.toArray(), await botGameDays()).streak, [])
@@ -260,13 +264,25 @@ export default function Profile() {
     if (gameTask) return
     taskCancelled.current = false
     setGameTaskError(null)
-    const engine = sharedEngine()
     const signal = { cancelled: false }
     activeAnalysis.current = signal
+    let engine: Engine | null = null
+    let effectiveEngineId: string | null = null
     try {
+      const selected = reviewEngineId ? await db.customEngines.get(reviewEngineId) : undefined
+      if (selected) {
+        const worker = customEngineWorker(selected.source, selected.protocol ?? 'uci', selected.wasm)
+        engine = new Engine(worker.url, selected.name, true)
+        effectiveEngineId = selected.id
+        activeReviewCleanup.current = () => { engine?.destroy(); worker.revoke() }
+      } else {
+        engine = sharedEngine()
+        activeReviewCleanup.current = null
+      }
+      activeReviewEngine.current = engine
       const all = await db.games.where('source').equals('chesscom').filter((game) => !game.deleted && !game.variant && !!game.userColor).toArray()
-      const sample = all.sort((a, b) => b.date - a.date).slice(0, 50)
-      const pending = sample.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId == null))
+      const sample = all.sort((a, b) => b.date - a.date)
+      const pending = sample.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId === effectiveEngineId))
       setGameTask({ kind: 'analysis', done: 0, total: pending.length })
       let failed = 0
       for (let i = 0; i < pending.length; i++) {
@@ -275,8 +291,8 @@ export default function Profile() {
         setGameTask({ kind: 'analysis', done: i, total: pending.length, current: game.white + ' — ' + game.black })
         try {
           const parsed = parseGame(game.pgn)
-          const analyst = await chessAnalyst(parsed, reviewDepth, engine)
-          await analyzeGame(game, parsed, reviewDepth, analyst, () => undefined, signal)
+          const analyst = await chessAnalyst(parsed, reviewDepth, engine!, effectiveEngineId)
+          await analyzeGame(game, parsed, reviewDepth, analyst, () => undefined, signal, effectiveEngineId)
         } catch {
           // A malformed or unsupported PGN should not prevent later games from being reviewed.
           failed++
@@ -291,7 +307,10 @@ export default function Profile() {
     } catch (error) {
       if (!taskCancelled.current) setGameTaskError(error instanceof Error ? error.message : 'Game analysis failed.')
     } finally {
-      engine.stop()
+      engine?.stop()
+      activeReviewCleanup.current?.()
+      activeReviewCleanup.current = null
+      activeReviewEngine.current = null
       activeAnalysis.current = null
       setGameTask(null)
     }
@@ -301,7 +320,7 @@ export default function Profile() {
     taskCancelled.current = true
     importController.current?.abort()
     if (activeAnalysis.current) activeAnalysis.current.cancelled = true
-    if (activeAnalysis.current) sharedEngine().stop()
+    activeReviewEngine.current?.stop()
   }
 
   useEffect(() => () => {
@@ -309,7 +328,7 @@ export default function Profile() {
     importController.current?.abort()
     if (activeAnalysis.current) {
       activeAnalysis.current.cancelled = true
-      sharedEngine().stop()
+      activeReviewEngine.current?.stop()
     }
   }, [])
 
@@ -410,7 +429,7 @@ export default function Profile() {
               <DownloadSimple size={18} weight="bold" /> Import latest 50 games
             </button>
             <button className="btn w-full" disabled={!chessComUsername.trim() || !!gameTask || !data} onClick={() => void analyzeChessComGames()}>
-              <ArrowsClockwise size={18} weight="bold" /> Analyse imported games
+              <ArrowsClockwise size={18} weight="bold" /> Analyse all imported games
             </button>
           </div>
           {gameTask && (
@@ -471,6 +490,7 @@ export default function Profile() {
               ['Best', 'best'],
               ['Excellent', 'excellent'],
               ['Good', 'good'],
+              ['Tricky', 'tricky'],
               ['Inaccuracy', 'inaccuracy'],
               ['Mistake', 'mistake'],
               ['Missed win', 'miss'],
