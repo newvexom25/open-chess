@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Play, Plus, Trash } from '@phosphor-icons/react'
 import { db } from '../../db/db'
-import { ConfirmSheet, EmptyState, PageHeader, Panel, toast } from '../../ui/kit'
+import { ConfirmSheet, EmptyState, PageHeader, Panel, Sheet, toast } from '../../ui/kit'
 
 /** Create and manage named Stockfish opponents at a user-selected Elo. This is not a player clone. */
 export default function CustomBotManager() {
@@ -11,6 +11,7 @@ export default function CustomBotManager() {
   const [name, setName] = useState('')
   const [elo, setElo] = useState('1000')
   const [saving, setSaving] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -26,6 +27,7 @@ export default function CustomBotManager() {
         : `custom-bot-${now.toString(36)}-${Math.random().toString(36).slice(2)}`
       await db.customBots.add({ id, name: label, elo: rating, createdAt: now, updatedAt: now })
       setName('')
+      setOptionsOpen(false)
       toast(`${label} created`, 'success')
     } catch {
       toast('Could not save this bot.', 'error')
@@ -53,8 +55,13 @@ export default function CustomBotManager() {
         <Panel className="grid gap-3 p-4">
           <div>
             <h2 className="font-bold">Create your own bot</h2>
-            <p className="mt-1 text-sm text-fg-3">Choose a name and playing strength. OpenChess uses its built-in engine with an Elo limit; this bot is independent of player clones.</p>
+            <p className="mt-1 text-sm text-fg-3">Choose a name and playing strength. This opponent uses OpenChess's built-in engine and is separate from player clones.</p>
           </div>
+          <button type="button" className="btn btn-primary w-full" onClick={() => setOptionsOpen(true)}>
+            <Plus size={18} weight="bold" /> Create bot options
+          </button>
+        </Panel>
+        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Create bot options">
           <form className="grid gap-3" onSubmit={(event) => void create(event)}>
             <label className="grid gap-1 text-sm font-semibold">
               Bot name
@@ -69,7 +76,7 @@ export default function CustomBotManager() {
               <Plus size={18} weight="bold" /> {saving ? 'Creating…' : 'Create bot'}
             </button>
           </form>
-        </Panel>
+        </Sheet>
 
         <section className="grid gap-2">
           <h2 className="font-bold">Your bots</h2>
