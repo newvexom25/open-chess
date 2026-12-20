@@ -121,6 +121,6 @@ export function speakableChessText(text: string): string {
     if (seenSquares.has(key)) return lead + 'that square'
     seenSquares.add(key)
     return match
-  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
+  }).replace(/\s{2,}/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim()
   return normalizeSpeechText(oncePerSquare)
 }
