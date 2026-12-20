@@ -3,11 +3,13 @@ import { xboardWorkerSource } from './xboardAdapter'
 import { NativeEngine } from './nativeEngine'
 
 const MAX_ENGINE_BYTES = 12 * 1024 * 1024
+const MAX_WASM_BYTES = 110 * 1024 * 1024
+const BUNDLED_STOCKFISH_PREFIX = 'bundled-stockfish://'
 const ENGINE_ID_PREFIX = 'custom-'
 const NATIVE_ENGINE_PREFIX = 'native-engine://'
 
 export type CustomEngineProtocol = 'uci' | 'xboard'
-export type CustomEngineInput = { name: string; source: string; protocol?: CustomEngineProtocol }
+export type CustomEngineInput = { name: string; source: string; protocol?: CustomEngineProtocol; wasm?: Blob }
 
 function cleanName(name: string): string {
   const value = name.trim().slice(0, 48)
@@ -32,6 +34,7 @@ export async function addCustomEngine(input: CustomEngineInput): Promise<CustomE
     name: cleanName(input.name),
     source: validateSource(input.source, input.protocol),
     protocol: input.protocol === 'xboard' ? 'xboard' : 'uci',
+    ...(input.wasm ? { wasm: input.wasm } : {}),
     createdAt: Date.now(),
     updatedAt: Date.now(),
   }
@@ -65,6 +68,45 @@ export async function importNativeEngineArchive(): Promise<CustomEngineRow> {
 /** Download and install the official Stockfish 19 ARM64 package directly on the device. */
 export async function installOfficialStockfish(): Promise<CustomEngineRow> {
   return saveNativeEngine(await NativeEngine.installOfficialStockfish())
+}
+
+export async function addBundledStockfish(): Promise<CustomEngineRow> {
+  const existing = await db.customEngines.where('source').equals(BUNDLED_STOCKFISH_PREFIX + '19-lite-single').first()
+  if (existing) return existing
+  const now = Date.now()
+  const row: CustomEngineRow = {
+    id: crypto.randomUUID(),
+    name: 'Stockfish 19 · WASM',
+    source: BUNDLED_STOCKFISH_PREFIX + '19-lite-single',
+    protocol: 'uci',
+    createdAt: now,
+    updatedAt: now,
+  }
+  await db.customEngines.add(row)
+  return row
+}
+
+/** Import a matching browser Worker script and WebAssembly binary as one local engine. */
+export async function importCustomEngineBundle(files: File[], name?: string, protocol: CustomEngineProtocol = 'uci'): Promise<CustomEngineRow> {
+  const js = files.filter((file) => /\\.js$/i.test(file.name))
+  const wasm = files.filter((file) => /\\.wasm$/i.test(file.name))
+  if (js.length !== 1 || wasm.length !== 1 || files.length !== 2) {
+    throw new Error('Choose exactly one matching .js engine file and one .wasm file.')
+  }
+  if (wasm[0].size < 8 || wasm[0].size > MAX_WASM_BYTES) {
+    throw new Error('The WebAssembly file is empty or larger than the 110 MB limit.')
+  }
+  const header = new Uint8Array(await wasm[0].slice(0, 4).arrayBuffer())
+  if (header[0] !== 0 || header[1] !== 0x61 || header[2] !== 0x73 || header[3] !== 0x6d) {
+    throw new Error('The selected .wasm file is not a valid WebAssembly binary.')
+  }
+  const source = await js[0].text()
+  return addCustomEngine({
+    name: name?.trim() || js[0].name.replace(/\\.js$/i, ''),
+    source,
+    protocol,
+    wasm: wasm[0].slice(0, wasm[0].size, 'application/wasm'),
+  })
 }
 
 export function isNativeEngine(engine: Pick<CustomEngineRow, 'source'>): boolean {
@@ -110,8 +152,21 @@ export function customEngineBotId(id: string) { return ENGINE_ID_PREFIX + id }
 export function customEngineIdFromBotId(id: string) { return id.startsWith(ENGINE_ID_PREFIX) ? id.slice(ENGINE_ID_PREFIX.length) : null }
 
 /** Each game gets its own Worker URL; native engine records use a private protocol URL instead. */
-export function customEngineWorker(source: string, protocol: CustomEngineProtocol = 'uci'): { url: string; revoke: () => void } {
+export function customEngineWorker(source: string, protocol: CustomEngineProtocol = 'uci', wasm?: Blob): { url: string; revoke: () => void } {
   if (source.startsWith(NATIVE_ENGINE_PREFIX)) return { url: source, revoke: () => undefined }
+  if (source.startsWith(BUNDLED_STOCKFISH_PREFIX)) {
+    return { url: `${import.meta.env.BASE_URL}stockfish/stockfish-${source.slice(BUNDLED_STOCKFISH_PREFIX.length)}.js`, revoke: () => undefined }
+  }
+  if (wasm) {
+    const wasmUrl = URL.createObjectURL(wasm)
+    const engineSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
+    const engineUrl = URL.createObjectURL(new Blob([engineSource], { type: 'text/javascript' }))
+    // Emscripten-based UCI engines call locateFile() to resolve their matching WASM asset.
+    // Provide an object URL so the engine works from a local Worker without a filesystem path.
+    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\\nimportScripts(${JSON.stringify(engineUrl)});\\n`
+    const url = URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }))
+    return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(engineUrl); URL.revokeObjectURL(wasmUrl) } }
+  }
   const workerSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
   const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
   return { url, revoke: () => URL.revokeObjectURL(url) }
