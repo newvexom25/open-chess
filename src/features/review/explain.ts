@@ -520,7 +520,7 @@ function oncePerSquare(text: string): string {
   const seen = new Set<string>()
   return text.replace(/(^|[^A-Za-z0-9])([a-h][1-8])(?=$|[^A-Za-z0-9])/gi, (match, lead: string, square: string) => {
     const key = square.toLowerCase()
-    if (seen.has(key)) return lead
+    if (seen.has(key)) return lead + 'that square'
     seen.add(key)
     return match
   }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
