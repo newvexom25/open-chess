@@ -94,6 +94,9 @@ export async function importCustomEngineBundle(files: File[], name?: string, pro
   if (js.length !== 1 || wasm.length !== 1 || files.length !== 2) {
     throw new Error('Choose exactly one matching .js engine file and one .wasm file.')
   }
+  if (js[0].name.replace(/\\.js$/i, '').toLowerCase() !== wasm[0].name.replace(/\\.wasm$/i, '').toLowerCase()) {
+    throw new Error('The .js and .wasm filenames must share the same name so the correct engine assets stay together.')
+  }
   if (wasm[0].size < 8 || wasm[0].size > MAX_WASM_BYTES) {
     throw new Error('The WebAssembly file is empty or larger than the 110 MB limit.')
   }
