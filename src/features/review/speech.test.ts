@@ -22,7 +22,7 @@ describe('speakableSan', () => {
   })
   it('reads a square coordinate only once in spoken coaching', () => {
     expect(speakableChessText('The pawn reaches d4. From d4 it controls e5 and protects d4.')).toBe(
-      'The pawn reaches. From it controls e5 and protects.',
+      'The pawn reaches. From that square it controls e5 and protects that square.',
     )
   })
   it('collapses repeated trailing phrases before speech synthesis', () => {
