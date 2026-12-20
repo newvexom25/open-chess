@@ -26,6 +26,7 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
         : { es: 'Motor UCI personalizado instalado localmente.', en: 'Custom UCI engine installed locally.' },
       customEngineId: customEngine.id,
       customEngineSource: customEngine.source,
+      customEngineWasm: customEngine.wasm,
       customEngineProtocol: customEngine.protocol ?? 'uci',
       avatarImage: customEngine.avatarImage,
     }
