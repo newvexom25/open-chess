@@ -210,6 +210,12 @@
 :root[data-theme='light'][data-contrast='high'] {
   --text-3: #55524e;
 }
+:root[data-skin='light'][data-contrast='high'] {
+  --accent: #17181b;
+  --accent-hi: #303136;
+  --accent-lo: #090a0c;
+  --accent-mark: #17181b;
+}
 
 /* Board themes (BOARD_THEMES in settings.ts). Any element may carry data-board, e.g. a swatch in Settings;
    green is also the default. */
