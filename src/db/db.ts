@@ -102,6 +102,8 @@ export interface CustomEngineRow {
   source: string
   /** Engine protocol spoken by the imported Worker; older rows default to UCI. */
   protocol?: 'uci' | 'xboard'
+  /** Matching WebAssembly binary for two-file browser engines; stored locally in IndexedDB. */
+  wasm?: Blob
   /** Optional user-selected portrait stored locally as a compact data URL. */
   avatarImage?: string
   createdAt: number
