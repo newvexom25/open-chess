@@ -78,6 +78,8 @@ export interface Settings {
   profileName: string
   /** Public chess.com username used to fetch online rating progress. */
   chessComUsername: string
+  /** Hours between refreshing public Chess.com ratings while the profile is open (1–720). */
+  chessComCheckIntervalHours: number
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
@@ -121,13 +123,14 @@ export const useSettings = create<Settings>()(
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
       profileName: '',
       chessComUsername: '',
+      chessComCheckIntervalHours: 24,
       lichessToken: '',
       set: (patch) => set(patch),
     }),
     {
       name: 'oc-settings',
       // v4 replaces the separate system/dark/light theme with one app-skin selector; v3 raised the old default coach speed.
-      version: 4,
+      version: 5,
       migrate: (persisted) => {
         const state = persisted as Partial<Settings> | undefined
         return { ...state, coachSpeed: state?.coachSpeed === 1 ? 1.15 : state?.coachSpeed } as Settings
@@ -157,6 +160,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
     if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
     if (key === 'coachSpeed' && (!Number.isFinite(v) || (v as number) < 0.75 || (v as number) > 1.5)) continue
+    if (key === 'chessComCheckIntervalHours' && (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 720)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too
