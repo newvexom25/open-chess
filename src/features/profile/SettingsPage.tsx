@@ -102,8 +102,15 @@ export default function SettingsPage() {
         <Panel className="divide-y divide-line px-4">
           <Toggle checked={s.sound} onChange={(v) => s.set({ sound: v })} label={t('settings.sound')} />
           {s.sound && (
-            <div className="py-3">
-              <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.soundSet')}</div>
+            <div className="grid gap-3 py-3">
+              <div>
+                <label htmlFor="sound-volume" className="flex items-center justify-between text-sm font-semibold text-fg-3">
+                  <span>Move sound volume</span><span className="tabular">{s.soundVolume}%</span>
+                </label>
+                <input id="sound-volume" type="range" min={0} max={100} step={5} value={s.soundVolume} onChange={(e) => s.set({ soundVolume: Number(e.target.value) })} className="mt-2 w-full accent-[var(--accent)]" />
+              </div>
+              <div>
+                <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.soundSet')}</div>
               <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
                 {SOUND_SETS.map((set) => (
                   <button
@@ -159,6 +166,12 @@ export default function SettingsPage() {
             </div>
           )}
           <Toggle checked={s.haptics} onChange={(v) => s.set({ haptics: v })} label={t('settings.haptics')} />
+          {s.haptics && (
+            <div className="grid gap-1 py-3">
+              <div className="text-sm font-bold text-fg-3">Haptic strength</div>
+              <Picker label="Haptic strength" value={s.hapticIntensity} onChange={(value) => s.set({ hapticIntensity: value as 'light' | 'medium' | 'strong' })} options={[{ value: 'light', label: 'Light' }, { value: 'medium', label: 'Medium' }, { value: 'strong', label: 'Strong' }]} />
+            </div>
+          )}
           <Toggle checked={s.coords} onChange={(v) => s.set({ coords: v })} label={t('settings.coords')} />
           <Toggle checked={s.showDests} onChange={(v) => s.set({ showDests: v })} label={t('settings.showDests')} />
           <Toggle checked={s.animation} onChange={(v) => s.set({ animation: v })} label={t('settings.animation')} />
