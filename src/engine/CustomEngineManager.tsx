@@ -8,7 +8,7 @@ import { Chess } from 'chess.js'
 import { Engine } from './engine'
 import { START_FEN, parseUci } from '../chess/util'
 
-/** Local-only manager for JavaScript Worker engines and native Android UCI engines. */
+/** Local-only manager for JavaScript Worker and WebAssembly UCI engines. */
 export function CustomEngineManager() {
   const engines = useLiveQuery(() => db.customEngines.orderBy('createdAt').toArray(), [])
   const [addOpen, setAddOpen] = useState(false)
@@ -85,7 +85,7 @@ export function CustomEngineManager() {
             </span>
             <span className="text-fg-3">›</span>
           </button>
-        )) : <Panel className="p-6 text-center"><Cpu size={30} className="mx-auto mb-2 text-fg-3" /><p className="font-semibold">No engines installed yet</p><p className="mt-1 text-sm text-fg-3">Import a JavaScript UCI/XBoard engine, or install a native Android Stockfish archive.</p><button className="btn btn-primary mt-4" onClick={() => setAddOpen(true)}><Plus size={18} /> Add engine</button></Panel>}
+        )) : <Panel className="p-6 text-center"><Cpu size={30} className="mx-auto mb-2 text-fg-3" /><p className="font-semibold">No engines installed yet</p><p className="mt-1 text-sm text-fg-3">Install the bundled Stockfish 19 WebAssembly engine or import a JavaScript UCI/XBoard engine.</p><button className="btn btn-primary mt-4" onClick={() => setAddOpen(true)}><Plus size={18} /> Add engine</button></Panel>}
       </div>
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add an engine">
