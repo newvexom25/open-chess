@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Play, Plus, Trash } from '@phosphor-icons/react'
+import { DotsThreeVertical, PencilSimple, Play, Plus, Trash } from '@phosphor-icons/react'
 import { db } from '../../db/db'
 import { ConfirmSheet, EmptyState, PageHeader, Panel, Sheet, toast } from '../../ui/kit'
 
@@ -12,6 +12,8 @@ export default function CustomBotManager() {
   const [elo, setElo] = useState('1000')
   const [saving, setSaving] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [optionsBot, setOptionsBot] = useState<{ id: string; name: string; elo: number } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -22,13 +24,19 @@ export default function CustomBotManager() {
     setSaving(true)
     try {
       const now = Date.now()
-      const id = typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `custom-bot-${now.toString(36)}-${Math.random().toString(36).slice(2)}`
-      await db.customBots.add({ id, name: label, elo: rating, createdAt: now, updatedAt: now })
+      if (editingId) {
+        await db.customBots.update(editingId, { name: label, elo: rating, updatedAt: now })
+        toast(`${label} updated`, 'success')
+      } else {
+        const id = typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `custom-bot-${now.toString(36)}-${Math.random().toString(36).slice(2)}`
+        await db.customBots.add({ id, name: label, elo: rating, createdAt: now, updatedAt: now })
+        toast(`${label} created`, 'success')
+      }
       setName('')
+      setEditingId(null)
       setOptionsOpen(false)
-      toast(`${label} created`, 'success')
     } catch {
       toast('Could not save this bot.', 'error')
     } finally {
@@ -57,12 +65,13 @@ export default function CustomBotManager() {
             <h2 className="font-bold">Create your own bot</h2>
             <p className="mt-1 text-sm text-fg-3">Choose a name and playing strength. This opponent uses OpenChess's built-in engine and is separate from player clones.</p>
           </div>
-          <button type="button" className="btn btn-primary w-full" onClick={() => setOptionsOpen(true)}>
+          <button type="button" className="btn btn-primary w-full" onClick={() => { setEditingId(null); setName(''); setElo('1000'); setOptionsOpen(true) }}>
             <Plus size={18} weight="bold" /> Create bot options
           </button>
         </Panel>
-        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Bot options">
-          <form className="grid min-w-0 gap-4" onSubmit={(event) => void create(event)}>\n            <fieldset disabled={saving} className="min-w-0 space-y-4">
+        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title={editingId ? "Edit bot" : "Create bot"}>
+          <form className="grid min-w-0 gap-4" onSubmit={(event) => void create(event)}>
+            <fieldset disabled={saving} className="min-w-0 space-y-4">
             <label className="grid gap-1 text-sm font-semibold">
               Bot name
               <input className="field" value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} maxLength={32} required placeholder="My training bot" />
@@ -72,8 +81,9 @@ export default function CustomBotManager() {
               <input type="range" min="100" max="3200" step="50" value={elo} onChange={(event) => setElo(event.target.value)} className="w-full accent-[var(--accent)]" />
             </label>
             <div className="flex items-center justify-between gap-3 text-xs text-fg-3"><span>100 · Beginner</span><span>3,200 · Full strength</span></div>
-            </fieldset>\n            <button className="btn btn-primary w-full" type="submit" disabled={saving || !name.trim()}>
-              <Plus size={18} weight="bold" /> {saving ? 'Creating…' : 'Create bot'}
+            </fieldset>
+            <button className="btn btn-primary w-full" type="submit" disabled={saving || !name.trim()}>
+              <Plus size={18} weight="bold" /> {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create bot'}
             </button>
           </form>
         </Sheet>
@@ -90,10 +100,25 @@ export default function CustomBotManager() {
                 <p className="tabular text-sm text-fg-3">{bot.elo.toLocaleString()} Elo</p>
               </div>
               <Link to={`/play/bot/userbot-${bot.id}`} className="btn btn-primary" aria-label={`Play against ${bot.name}`}><Play size={18} weight="fill" /></Link>
-              <button type="button" className="btn btn-icon" aria-label={`Delete ${bot.name}`} onClick={() => setPendingDelete({ id: bot.id, name: bot.name })}><Trash size={18} /></button>
+              <button type="button" className="btn btn-icon" aria-label={`Options for ${bot.name}`} onClick={() => setOptionsBot({ id: bot.id, name: bot.name, elo: bot.elo })}><DotsThreeVertical size={20} /></button>
             </Panel>
           ))}
         </section>
+        <Sheet open={!!optionsBot} onClose={() => setOptionsBot(null)} title="Bot options">
+          {optionsBot && <div className="grid gap-2">
+            <button className="btn w-full" onClick={() => {
+              setEditingId(optionsBot.id)
+              setName(optionsBot.name)
+              setElo(String(optionsBot.elo))
+              setOptionsBot(null)
+              setOptionsOpen(true)
+            }}><PencilSimple size={18} /> Edit bot</button>
+            <button className="btn btn-danger w-full" onClick={() => {
+              setPendingDelete({ id: optionsBot.id, name: optionsBot.name })
+              setOptionsBot(null)
+            }}><Trash size={18} /> Delete bot</button>
+          </div>}
+        </Sheet>
         <Link to="/clones" className="btn w-full">Create or manage player clones</Link>
         <ConfirmSheet
           open={!!pendingDelete}
