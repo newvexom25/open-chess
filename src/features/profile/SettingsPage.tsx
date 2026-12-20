@@ -131,6 +131,7 @@ export default function SettingsPage() {
                   </button>
                 ))}
               </div>
+              </div>
             </div>
           )}
           <Toggle checked={s.coachVoice} onChange={(v) => s.set({ coachVoice: v })} label={t('settings.coachVoice')} />
