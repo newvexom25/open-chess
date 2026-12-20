@@ -118,7 +118,7 @@ export function speakableChessText(text: string): string {
   const seenSquares = new Set<string>()
   const oncePerSquare = cleaned.replace(/(^|[^A-Za-z0-9])([a-h][1-8])(?=$|[^A-Za-z0-9])/gi, (match, lead: string, square: string) => {
     const key = square.toLowerCase()
-    if (seenSquares.has(key)) return lead
+    if (seenSquares.has(key)) return lead + 'that square'
     seenSquares.add(key)
     return match
   }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
