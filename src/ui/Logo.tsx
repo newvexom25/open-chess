@@ -3,7 +3,7 @@ import { PieceIcon } from '../board/PieceIcon'
 export function Logo({ size = 32 }: { size?: number }) {
   return (
     <span
-      className="inline-grid shrink-0 place-items-center rounded-[22%] bg-accent shadow-[0_2px_0_0_var(--accent-lo)]"
+      className="app-logo-mark inline-grid shrink-0 place-items-center rounded-[24%]"
       style={{ width: size, height: size }}
       aria-hidden
     >
