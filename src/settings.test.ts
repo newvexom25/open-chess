@@ -98,14 +98,10 @@ describe('settings kept in the browser', () => {
 })
 
 describe('browser language', () => {
-  it('picks the first language the app speaks', () => {
-    expect(detectLang(['es-ES'])).toBe('es')
-    expect(detectLang(['de-DE', 'fr-FR'])).toBe('fr')
-    expect(detectLang(['ja'])).toBe('ja')
-  })
-
-  it('falls back to English', () => {
-    expect(detectLang(['de-DE', 'pt-BR'])).toBe('en')
+  it('always selects English, regardless of device language', () => {
+    expect(detectLang(['en-US'])).toBe('en')
+    expect(detectLang(['es-ES', 'fr-FR'])).toBe('en')
+    expect(detectLang(['ja'])).toBe('en')
     expect(detectLang([])).toBe('en')
   })
 })
