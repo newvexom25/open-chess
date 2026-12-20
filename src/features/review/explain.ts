@@ -466,6 +466,66 @@ const COACH_SENTENCE_PATTERNS = [
   'Position review: {detail}',
 ] as const
 
+/** Grounded positional context from the move itself and Stockfish's principal reply. */
+function positionContext(move: MoveReview, fenBefore: string, before?: Score, line?: string[]): string {
+  const board = new Chess(fenBefore)
+  const played = playUci(board, move.uci)
+  if (!played) return ''
+  const facts: string[] = []
+  const to = played.to
+  const fromRank = Number(played.from[1])
+  const toRank = Number(to[1])
+
+  if (played.flags.includes('k') || played.flags.includes('q')) {
+    facts.push('Castling moves your king away from the centre and brings a rook closer to the action, improving king safety')
+  } else if ((played.piece === 'n' || played.piece === 'b') && (fromRank === 1 || fromRank === 8) && toRank >= 3 && toRank <= 6) {
+    facts.push('This develops a minor piece from its starting square, helping it influence more of the board')
+  } else if (played.piece === 'p' && ['c', 'd', 'e', 'f'].includes(to[0])) {
+    facts.push('This pawn move helps claim space in the centre and supports your pieces')
+  } else if (['c4', 'd4', 'e4', 'f4', 'c5', 'd5', 'e5', 'f5'].includes(to)) {
+    facts.push('Placing a piece on this central square helps it influence important central and nearby squares')
+  }
+
+  // The PV is searched from the position after the played move. Describe only concrete captures in its first reply.
+  const replyUci = line?.[0]
+  if (replyUci) {
+    const replyBoard = new Chess(board.fen())
+    const reply = playUci(replyBoard, replyUci)
+    if (reply?.captured) {
+      facts.push(`Stockfish's main reply is ${reply.san}, which captures your ${PIECE_WORD[reply.captured]} on ${reply.to}`)
+    }
+  }
+
+  if (before) {
+    const previous = winPercent(before)
+    const next = winPercent(move.scoreAfter)
+    const previousForMover = move.color === 'w' ? previous : 100 - previous
+    const nextForMover = move.color === 'w' ? next : 100 - next
+    const change = nextForMover - previousForMover
+    if (nextForMover >= 70 && previousForMover >= 60 && change >= -2) {
+      facts.push('The evaluation also shows that you keep a clear advantage after this move')
+    } else if (change >= 5) {
+      facts.push('The engine evaluation improves from your perspective, so your position becomes more promising')
+    } else if (change <= -5) {
+      facts.push('The engine evaluation drops from your perspective, meaning the opponent has gained a more comfortable position')
+    } else if (nextForMover >= 55 && previousForMover >= 50) {
+      facts.push('The evaluation keeps you slightly better, with an edge worth preserving')
+    }
+  }
+  return facts.length ? facts.join('. ') + '.' : ''
+}
+
+/** Keep each algebraic square coordinate readable at most once in an explanation. */
+function oncePerSquare(text: string): string {
+  const seen = new Set<string>()
+  return text.replace(/(^|[^A-Za-z0-9])([a-h][1-8])(?=$|[^A-Za-z0-9])/gi, (match, lead: string, square: string) => {
+    const key = square.toLowerCase()
+    if (seen.has(key)) return lead
+    seen.add(key)
+    return match
+  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.;!?])/g, '$1').trim()
+}
+
 /** Public coach builder: keeps the tactical arrows and uses the expanded, grade-specific phrase rotation. */
 export function buildCoachExplanation(move: MoveReview, fenBefore: string, before?: Score, line?: string[]): CoachExplanation {
   const base = buildCoachExplanationBase(move, fenBefore, before, line)
@@ -476,5 +536,6 @@ export function buildCoachExplanation(move: MoveReview, fenBefore: string, befor
   const text = pattern
     .replace('{san}', move.san)
     .replace('{detail}', detail)
-  return { ...base, text }
+  const context = positionContext(move, fenBefore, before, line)
+  return { ...base, text: oncePerSquare([text, context].filter(Boolean).join(' ')) }
 }
