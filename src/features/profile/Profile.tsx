@@ -404,7 +404,7 @@ export default function Profile() {
           <p className="text-sm text-fg-3">Import the 50 newest eligible public Chess.com games, then analyse all imported games locally with OpenChess's Stockfish engine. Monthly archives are fetched sequentially.</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button className="btn btn-primary w-full" disabled={!chessComUsername.trim() || !!gameTask} onClick={() => void importAllChessComGames()}>
-              <DownloadSimple size={18} weight="bold" /> Import all public games
+              <DownloadSimple size={18} weight="bold" /> Import latest 50 games
             </button>
             <button className="btn w-full" disabled={!chessComUsername.trim() || !!gameTask || !data} onClick={() => void analyzeChessComGames()}>
               <ArrowsClockwise size={18} weight="bold" /> Analyse imported games
