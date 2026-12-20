@@ -337,7 +337,7 @@ export default function Profile() {
             } catch {
               // Storage may be disabled in a restricted WebView; the in-memory timer still works.
             }
-            timer = setTimeout(check, intervalMs)
+            schedule(intervalMs)
           }
         })
     }
@@ -348,8 +348,17 @@ export default function Profile() {
     } catch {
       // Storage may be disabled in a restricted WebView; perform the first check immediately.
     }
+    const schedule = (delayMs: number) => {
+      if (stopped) return
+      // setTimeout overflows above 2^31-1 ms; chunk month-long waits safely.
+      const chunk = Math.min(Math.max(0, delayMs), 2_000_000_000)
+      timer = setTimeout(() => {
+        if (delayMs > chunk) schedule(delayMs - chunk)
+        else check()
+      }, chunk)
+    }
     const delay = Math.max(0, intervalMs - Math.max(0, Date.now() - lastCheck))
-    timer = setTimeout(check, delay)
+    schedule(delay)
     return () => {
       stopped = true
       if (timer) clearTimeout(timer)
