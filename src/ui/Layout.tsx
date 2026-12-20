@@ -31,7 +31,7 @@ function useInstantThemeSwitch() {
       // two frames: the new colours are painted before transitions come back
       raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => root.classList.remove('theme-switching'))))
     })
-    obs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-contrast'] })
+    obs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-skin', 'data-contrast'] })
     return () => {
       obs.disconnect()
       cancelAnimationFrame(raf)
