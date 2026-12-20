@@ -166,9 +166,9 @@ export function customEngineWorker(source: string, protocol: CustomEngineProtoco
     const engineSource = protocol === 'xboard' ? xboardWorkerSource(source) : source
     // Stockfish.js worker builds resolve their adjacent WASM from self.location.href.
     // Blob workers have no adjacent file, so redirect that fallback to the selected WASM blob.
-    const wasmAwareSource = engineSource.replace(/self\\.location\\.href/g, JSON.stringify(wasmUrl))
+    const wasmAwareSource = engineSource.replace(/self\.location\.href/g, JSON.stringify(wasmUrl))
     // Other Emscripten builds can use the conventional Module.locateFile hook.
-    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\\n`
+    const bootstrap = \`self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? \${JSON.stringify(wasmUrl)} : path });\n\`
     const url = URL.createObjectURL(new Blob([bootstrap, wasmAwareSource], { type: 'text/javascript' }))
     return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(wasmUrl) } }
   }
