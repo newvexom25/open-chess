@@ -23,7 +23,7 @@ describe('coach explanation phrase library', () => {
     }, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1').text
 
     expect(text).toContain('claim space in the centre')
-    expect(text.match(/\\be4\\b/gi)).toHaveLength(1)
+    expect(text.match(/\be4\b/gi)).toHaveLength(1)
   })
 
   it.each(grades)('provides ten distinct deterministic phrasings for %s', (quality) => {
