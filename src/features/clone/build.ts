@@ -22,11 +22,14 @@ import { userAccuracy } from '../profile/gameFilter'
 
 /** enough to cover their openings without a long download */
 const MAX_GAMES = 150
-/** games run through the engine when too few of the player's moves were reviewed already */
-const ENGINE_GAMES = 6
-/** reviewed moves that make the engine pass unnecessary */
-const ENOUGH_MOVES = 300
+/** Target engine-reviewed sample for a reliable clone; review every available game below this count. */
+const ENGINE_REVIEW_GAMES = 50
 const FALLBACK_ELO = 1200
+
+/** Review at least 50 games when available, or every game when the sample is smaller. */
+export function engineReviewTarget(available: number): number {
+  return Math.min(ENGINE_REVIEW_GAMES, Math.max(0, Math.floor(available)))
+}
 
 export class NoGamesError extends Error {}
 
@@ -125,13 +128,12 @@ export async function buildClone(opts: BuildOptions, engine: Engine, progress: (
   const errors = emptyErrors()
   const reviewed = games.filter((g) => errorsFromReview(errors, g))
   const counted = () => PHASES.reduce((s, p) => s + errors[p].moves, 0)
-  if (counted() < ENOUGH_MOVES) {
-    const todo = games.filter((g) => !g.review).slice(0, ENGINE_GAMES)
-    for (const [i, g] of todo.entries()) {
-      progress({ step: 'analyse', done: i, total: todo.length })
-      await errorsFromEngine(errors, engine, g, () => !signal.aborted)
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-    }
+  const target = engineReviewTarget(games.length)
+  const todo = games.filter((g) => !g.review).slice(0, Math.max(0, target - reviewed.length))
+  for (const [i, g] of todo.entries()) {
+    progress({ step: 'analyse', done: i, total: todo.length })
+    await errorsFromEngine(errors, engine, g, () => !signal.aborted)
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
   }
 
   // ratings from the games; for the user's own unrated games, what their accuracy suggests
