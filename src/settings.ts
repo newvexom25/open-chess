@@ -46,6 +46,10 @@ export interface Settings {
   board: BoardTheme
   pieces: PieceSet
   sound: boolean
+  /** Board and game sound volume, from 0 to 100 percent. */
+  soundVolume: number
+  /** Haptic strength for board interactions on supported devices. */
+  hapticIntensity: 'light' | 'medium' | 'strong'
   /** Speak move-review explanations automatically. */
   coachVoice: boolean
   /** Chotu TTS voice index (0-7) used by Android coach narration. */
@@ -93,6 +97,7 @@ const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   board: BOARD_THEMES,
   pieces: PIECE_SETS,
   soundSet: SOUND_SETS,
+  hapticIntensity: ['light', 'medium', 'strong'],
 }
 
 export const useSettings = create<Settings>()(
@@ -103,6 +108,8 @@ export const useSettings = create<Settings>()(
       board: 'green',
       pieces: 'staunty',
       sound: true,
+      soundVolume: 90,
+      hapticIntensity: 'medium',
       coachVoice: true,
       coachVoiceId: 0,
       coachSpeed: 1.15,
@@ -130,7 +137,7 @@ export const useSettings = create<Settings>()(
     {
       name: 'oc-settings',
       // v4 replaces the separate system/dark/light theme with one app-skin selector; v3 raised the old default coach speed.
-      version: 5,
+      version: 6,
       migrate: (persisted) => {
         const state = persisted as Partial<Settings> | undefined
         return { ...state, coachSpeed: state?.coachSpeed === 1 ? 1.15 : state?.coachSpeed } as Settings
@@ -158,6 +165,7 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     const key = k as keyof Settings
     const now = current[key]
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
+    if (key === 'soundVolume' && (!Number.isFinite(v) || (v as number) < 0 || (v as number) > 100)) continue
     if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
     if (key === 'coachSpeed' && (!Number.isFinite(v) || (v as number) < 0.75 || (v as number) > 1.5)) continue
     if (key === 'chessComCheckIntervalHours' && (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 720)) continue
