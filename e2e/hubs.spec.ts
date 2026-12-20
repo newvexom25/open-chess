@@ -14,9 +14,11 @@ test('the league and the variants are menu destinations: no back arrow to Play',
 test('the source chosen in Import and in Clones survives a reload', async ({ page }) => {
   for (const path of ['/#/import', '/#/clones']) {
     await page.goto(path)
+    if (path === '/#/clones') await page.getByRole('button', { name: /Configure clone/ }).click()
     await page.getByRole('radio', { name: 'Lichess' }).click()
     await expect(page).toHaveURL(/tab=lichess/)
     await page.reload()
+    if (path === '/#/clones') await page.getByRole('button', { name: /Configure clone/ }).click()
     await expect(page.getByRole('radio', { name: 'Lichess' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'chess.com' })).not.toBeChecked()
   }
