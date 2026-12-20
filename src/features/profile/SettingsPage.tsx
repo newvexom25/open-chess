@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Eye, EyeSlash } from '@phosphor-icons/react'
 import { LinkRow, PageHeader, Panel, Picker, Segmented, Toggle } from '../../ui/kit'
-import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS, LANGS, LANG_NAMES } from '../../settings'
+import { useSettings, BOARD_THEMES, PIECE_SETS, SOUND_SETS } from '../../settings'
 import { play, preloadSounds } from '../../chess/sounds'
 import { REPO_URL } from '../../ui/links'
 import { db } from '../../db/db'
@@ -39,24 +39,6 @@ export default function SettingsPage() {
       <PageHeader title={t('settings.title')} />
       <div className="grid gap-4 px-4 lg:px-6">
         <Panel className="grid gap-4 p-4">
-          <div>
-            <div className="mb-1.5 text-sm font-bold text-fg-3">{t('settings.language')}</div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {LANGS.map((l) => (
-                <button
-                  key={l}
-                  lang={l}
-                  onClick={() => s.set({ lang: l })}
-                  aria-pressed={s.lang === l}
-                  className={`min-h-11 rounded-md text-ui font-bold ${
-                    s.lang === l ? 'bg-raise-2 text-fg ring-2 ring-accent' : 'bg-panel-2 text-fg-2 hover:bg-raise'
-                  }`}
-                >
-                  {LANG_NAMES[l]}
-                </button>
-              ))}
-            </div>
-          </div>
           <div>
             <div className="mb-1.5 text-sm font-bold text-fg-3">App appearance</div>
             <Segmented
