@@ -88,8 +88,8 @@ export async function addBundledStockfish(): Promise<CustomEngineRow> {
 
 /** Import a matching browser Worker script and WebAssembly binary as one local engine. */
 export async function importCustomEngineBundle(files: File[], name?: string, protocol: CustomEngineProtocol = 'uci'): Promise<CustomEngineRow> {
-  const js = files.filter((file) => /\\.js$/i.test(file.name))
-  const wasm = files.filter((file) => /\\.wasm$/i.test(file.name))
+  const js = files.filter((file) => file.name.toLowerCase().endsWith('.js'))
+  const wasm = files.filter((file) => file.name.toLowerCase().endsWith('.wasm'))
   if (js.length !== 1 || wasm.length !== 1 || files.length !== 2) {
     throw new Error('Choose exactly one matching .js engine file and one .wasm file.')
   }
@@ -102,7 +102,7 @@ export async function importCustomEngineBundle(files: File[], name?: string, pro
   }
   const source = await js[0].text()
   return addCustomEngine({
-    name: name?.trim() || js[0].name.replace(/\\.js$/i, ''),
+    name: name?.trim() || js[0].name.slice(0, -3),
     source,
     protocol,
     wasm: wasm[0].slice(0, wasm[0].size, 'application/wasm'),
@@ -163,7 +163,7 @@ export function customEngineWorker(source: string, protocol: CustomEngineProtoco
     const engineUrl = URL.createObjectURL(new Blob([engineSource], { type: 'text/javascript' }))
     // Emscripten-based UCI engines call locateFile() to resolve their matching WASM asset.
     // Provide an object URL so the engine works from a local Worker without a filesystem path.
-    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\\nimportScripts(${JSON.stringify(engineUrl)});\\n`
+    const bootstrap = `self.Module = Object.assign(self.Module || {}, { locateFile: (path) => path.endsWith('.wasm') ? ${JSON.stringify(wasmUrl)} : path });\nimportScripts(${JSON.stringify(engineUrl)});\n`
     const url = URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }))
     return { url, revoke: () => { URL.revokeObjectURL(url); URL.revokeObjectURL(engineUrl); URL.revokeObjectURL(wasmUrl) } }
   }
