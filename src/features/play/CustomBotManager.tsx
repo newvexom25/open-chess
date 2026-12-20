@@ -61,8 +61,8 @@ export default function CustomBotManager() {
             <Plus size={18} weight="bold" /> Create bot options
           </button>
         </Panel>
-        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Create bot options">
-          <form className="grid gap-3" onSubmit={(event) => void create(event)}>
+        <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Bot options">
+          <form className="grid min-w-0 gap-4" onSubmit={(event) => void create(event)}>\n            <fieldset disabled={saving} className="min-w-0 space-y-4">
             <label className="grid gap-1 text-sm font-semibold">
               Bot name
               <input className="field" value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} maxLength={32} required placeholder="My training bot" />
@@ -72,7 +72,7 @@ export default function CustomBotManager() {
               <input type="range" min="100" max="3200" step="50" value={elo} onChange={(event) => setElo(event.target.value)} className="w-full accent-[var(--accent)]" />
             </label>
             <div className="flex items-center justify-between gap-3 text-xs text-fg-3"><span>100 · Beginner</span><span>3,200 · Full strength</span></div>
-            <button className="btn btn-primary w-full" type="submit" disabled={saving || !name.trim()}>
+            </fieldset>\n            <button className="btn btn-primary w-full" type="submit" disabled={saving || !name.trim()}>
               <Plus size={18} weight="bold" /> {saving ? 'Creating…' : 'Create bot'}
             </button>
           </form>
