@@ -96,7 +96,7 @@ export function preloadSounds(set: SoundSet = useSettings.getState().soundSet) {
 export function play(kind: SoundKind) {
   const s = useSettings.getState()
   if (s.haptics && Capacitor.isNativePlatform() && (kind === 'move' || kind === 'capture' || kind === 'check' || kind === 'castle')) {
-    void Haptics.impact({ style: kind === 'move' ? ImpactStyle.Light : ImpactStyle.Medium })
+    void Haptics.impact({ style: s.hapticIntensity === 'strong' ? ImpactStyle.Heavy : s.hapticIntensity === 'light' ? ImpactStyle.Light : ImpactStyle.Medium })
   }
   if (!s.sound) return
   const a = audio()
@@ -106,7 +106,7 @@ export function play(kind: SoundKind) {
     const src = a.createBufferSource()
     src.buffer = buf
     const g = a.createGain()
-    g.gain.value = 0.9
+    g.gain.value = (s.soundVolume / 100) * 0.9
     src.connect(g).connect(a.destination)
     src.start()
   })
