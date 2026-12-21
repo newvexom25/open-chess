@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowsDownUp, Plus, MagnifyingGlass, ArrowCounterClockwise, Trash, Brain, Star } from '@phosphor-icons/react'
@@ -27,6 +27,7 @@ const TABS: readonly Tab[] = ['explorer', 'repertoire', 'academy']
 
 export default function Openings() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   // the tab lives in the URL, so a reload or coming back from the trainer opens the same one (as in Play and Import)
   const [tab, setTab] = useUrlState<Tab>('tab', 'explorer', TABS)
   const game = useGame()
@@ -255,6 +256,10 @@ export default function Openings() {
           setSearch(false)
           game.replay(o.line.split(' '))
         }}
+        onPractice={(o) => {
+          setSearch(false)
+          navigate('/openings/practice', { state: { opening: o } })
+        }}
       />
     </>
   )
@@ -406,7 +411,7 @@ async function restoreCards(before: RepertoireRow[]) {
   })
 }
 
-function SearchSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (o: Opening) => void }) {
+function SearchSheet({ open, onClose, onPick, onPractice }: { open: boolean; onClose: () => void; onPick: (o: Opening) => void; onPractice: (o: Opening) => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Opening[]>([])
@@ -427,13 +432,14 @@ function SearchSheet({ open, onClose, onPick }: { open: boolean; onClose: () => 
       <input id="opening-q" data-autofocus className="field mb-3" placeholder={t('openings.searchExample')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="max-h-[50dvh] overflow-y-auto">
         {results.map((o) => (
-          <li key={o.epd}>
-            <button className="w-full rounded-ui px-2 py-2 text-left hover:bg-raise" onClick={() => onPick(o)}>
+          <li key={o.epd} className="flex items-center gap-2 rounded-ui px-2 py-2 hover:bg-raise">
+            <button className="min-w-0 flex-1 text-left" onClick={() => onPick(o)}>
               <div className="text-ui font-semibold">
                 <span className="tabular text-fg-3">{o.eco}</span> {o.name}
               </div>
               <div className="truncate text-xs text-fg-3">{o.line}</div>
             </button>
+            <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => onPractice(o)}>Practise</button>
           </li>
         ))}
       </ul>
