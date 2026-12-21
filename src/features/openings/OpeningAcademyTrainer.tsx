@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Chess } from 'chess.js'
+import type { Key } from '@lichess-org/chessground/types'
 import { Brain, CheckCircle, ArrowCounterClockwise } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
@@ -112,7 +113,7 @@ export default function OpeningAcademyTrainer() {
     setComplete(false)
   }
   const nextUci = moves[nextMove]
-  const arrow = nextUci ? [{ orig: nextUci.slice(0, 2), dest: nextUci.slice(2, 4) }] : []
+  const arrow = nextUci ? [{ orig: nextUci.slice(0, 2) as Key, dest: nextUci.slice(2, 4) as Key }] : []
   const coordinateMoves = useMemo(() => {
     if (!entry) return []
     const chess = new Chess()
