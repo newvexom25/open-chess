@@ -101,7 +101,7 @@ export function hapticSelect() {
 
 function hapticCheckmate() {
   const s = useSettings.getState()
-  if (s.haptics && Capacitor.isNativePlatform()) void Haptics.notification({ type: NotificationType.SUCCESS }).catch(() => {})
+  if (s.haptics && Capacitor.isNativePlatform()) void Haptics.notification({ type: NotificationType.Success }).catch(() => {})
 }
 
 export function play(kind: SoundKind) {
