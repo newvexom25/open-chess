@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Chess } from 'chess.js'
 import { Brain, CheckCircle, ArrowCounterClockwise } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
@@ -38,7 +38,9 @@ async function markComplete(id: string) {
 
 export default function OpeningAcademyTrainer() {
   const { id } = useParams()
-  const entry = openingAcademyEntry(id)
+  const location = useLocation()
+  const customOpening = (location.state as { opening?: { name: string; eco: string; line: string } } | null)?.opening
+  const entry = openingAcademyEntry(id) ?? (customOpening ? { id: 'explorer-search', name: customOpening.name, eco: customOpening.eco, side: 'w' as const, line: customOpening.line, description: 'Practise this opening from the Explorer search. The opponent replies automatically.' } : undefined)
   const moves = useMemo(() => entry ? lineToUci(entry) : [], [entry])
   const initial = useMemo(() => entry ? initialPosition(entry.side, moves) : { fen: new Chess().fen(), next: 0 }, [entry, moves])
   const [fen, setFen] = useState(initial.fen)
@@ -105,6 +107,16 @@ export default function OpeningAcademyTrainer() {
     setFeedback('')
     setComplete(false)
   }
+  const nextUci = moves[nextMove]
+  const arrow = nextUci ? [{ orig: nextUci.slice(0, 2), dest: nextUci.slice(2, 4) }] : []
+  const coordinateMoves = useMemo(() => {
+    if (!entry) return []
+    const chess = new Chess()
+    return entry.line.split(' ').map((san, index) => {
+      const move = chess.move(san)
+      return move ? { index, from: move.from, to: move.to, number: Math.floor(index / 2) + 1, side: index % 2 === 0 ? 'w' : 'b' } : null
+    }).filter((move): move is NonNullable<typeof move> => move !== null)
+  }, [entry])
   const playedCount = nextMove
   const totalMoves = moves.length
   const learnerMoves = Math.ceil(totalMoves / 2)
@@ -117,6 +129,7 @@ export default function OpeningAcademyTrainer() {
           fen={fen}
           orientation={entry.side}
           movable={!complete ? entry.side : 'none'}
+          shapes={arrow}
           onMove={playMove}
         />
       }
@@ -130,6 +143,17 @@ export default function OpeningAcademyTrainer() {
             </div>
           </div>
           <p className="text-sm text-fg-2">{entry.description}</p>
+          <div className="rounded-lg bg-panel-2 p-3">
+            <div className="mb-2 text-xs font-bold uppercase tracking-wide text-fg-3">Move coordinates · in order</div>
+            <ol className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              {coordinateMoves.map((move) => (
+                <li key={move.index} className={move.index === nextMove ? "font-extrabold text-accent" : "text-fg-2"}>
+                  {move.side === "w" ? `${move.number}.` : ""} {move.from}→{move.to}
+                </li>
+              ))}
+            </ol>
+            {nextUci && <p className="mt-2 text-sm font-bold text-accent">Next move: {nextUci.slice(0, 2)} → {nextUci.slice(2, 4)}</p>}
+          </div>
           <div className="rounded-lg bg-panel-2 p-3">
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold">Line progress</span>
