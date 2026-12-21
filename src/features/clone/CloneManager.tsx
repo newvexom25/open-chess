@@ -195,8 +195,8 @@ export default function CloneManager() {
                   onPlay={(to) => guard(`clone-${c.id}`, () => nav(to))}
                   onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id })}
                   onDelete={() => setRemoving(c)}
-                  onRename={(name) => void db.clones.update(c.id, { name, updatedAt: Date.now() })}
-                  onAvatarChange={(avatarImage) => void db.clones.update(c.id, { avatarImage, updatedAt: Date.now() })}
+                  onRename={(name) => void db.clones.update(c.id, { name })}
+                  onAvatarChange={(avatarImage) => void db.clones.update(c.id, { avatarImage })}
                 />
               ))}
             </div>
