@@ -18,7 +18,7 @@ export function BotGrid({ selected, onSelect, customBots, createdBots = [] }: { 
   const lang = useSettings((s) => s.lang)
   const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
   return (
-    // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
+    // custom bots use the same three-column grid as the built-in opponents
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
       <div className="col-span-2 grid grid-cols-2 gap-2">
         <Link to="/bots/create" className="btn btn-primary min-w-0"><Plus size={18} weight="bold" /> Create your bot</Link>
@@ -53,7 +53,7 @@ export function BotGrid({ selected, onSelect, customBots, createdBots = [] }: { 
               <button
                 key={b.id}
                 onClick={() => onSelect(b)}
-                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${createdBots.length === 1 ? 'col-start-2' : ''} ${pickedClass(b.id === selected.id)}`}
+                className={`flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${} ${pickedClass(b.id === selected.id)}`}
                 aria-pressed={b.id === selected.id}
               >
                 <BotAvatar bot={b} size={40} />
