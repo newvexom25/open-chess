@@ -112,6 +112,7 @@ export const APP_ROUTES: AppRoute[] = [
   { path: 'puzzles/mistakes', element: page(PuzzleMistakes), title: 'puzzles.mistakes', section: '/puzzles', skeleton: 'board' },
   { path: 'openings/trainer/:color', element: page(OpeningTrainer), title: 'openings.trainer', section: '/openings', skeleton: 'board' },
   { path: 'openings/academy/:id', element: page(OpeningAcademyTrainer), title: 'Opening Academy', section: '/openings', skeleton: 'board' },
+  { path: 'openings/practice', element: page(OpeningAcademyTrainer), title: 'Opening practice', section: '/openings', skeleton: 'board' },
   // the lesson's name is in lessonData, which stays in the lesson chunk: the shell reads it from the h1
   { path: 'lessons/:id', element: page(LessonRoute), title: 'nav.learn', titleFromHeading: true, section: '/lessons', skeleton: 'board' },
   { path: '*', element: page(NotFound), skeleton: 'hub' },
