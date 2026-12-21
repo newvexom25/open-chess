@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readBackupClones, readBackupRows } from './backup'
+import { readBackupClones, readBackupRows, readBackupCustomBots, readBackupCustomEngines } from './backup'
 
 const clone = { id: 'c1', name: 'ana', source: 'lichess', username: 'ana', period: 'year', createdAt: 5, games: 10, elo: 1500, book: {} }
 
@@ -70,5 +70,22 @@ describe('readBackupRows', () => {
 
   it('rejects the whole table for one bad row among good ones', () => {
     expect(() => readBackupRows('games', [game, { ...game, id: 'g2', white: 3 }])).toThrow()
+  })
+})
+
+
+describe('readBackupCustomBots and readBackupCustomEngines', () => {
+  it('keeps older backups compatible when local-only records are absent', () => {
+    expect(readBackupCustomBots(undefined)).toEqual([])
+    expect(readBackupCustomEngines(undefined)).toEqual([])
+  })
+  it('accepts custom bots and paired engine backup records', () => {
+    expect(readBackupCustomBots([{ id: 'b1', name: 'My bot', elo: 1200, createdAt: 1, updatedAt: 2 }])).toHaveLength(1)
+    expect(readBackupCustomEngines([{ id: 'e1', name: 'Engine', source: 'self.onmessage = () => {}', createdAt: 1, updatedAt: 2, wasmBase64: 'AQID', wasmType: 'application/wasm' }])).toHaveLength(1)
+  })
+  it('rejects malformed local-only records before restore', () => {
+    expect(() => readBackupCustomBots([{ id: 'b1', name: 'bad', elo: 'strong', createdAt: 1, updatedAt: 1 }])).toThrow()
+    expect(() => readBackupCustomEngines([{ id: 'e1', name: 'bad', source: 3, createdAt: 1, updatedAt: 1 }])).toThrow()
+    expect(() => readBackupCustomEngines([{ id: 'e1', name: 'bad', source: 'x', createdAt: 1, updatedAt: 1, wasmBase64: 'not base64!' }])).toThrow()
   })
 })
