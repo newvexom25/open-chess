@@ -7,7 +7,7 @@ export function Logo({ size = 32 }: { size?: number }) {
       style={{ width: size, height: size }}
       aria-hidden
     >
-      <PieceIcon piece="n" color="w" size={size} />
+      <PieceIcon piece="n" color="w" size={size * 1.28} />
     </span>
   )
 }
