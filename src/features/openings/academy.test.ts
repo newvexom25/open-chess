@@ -3,11 +3,11 @@ import { Chess } from 'chess.js'
 import { OPENING_ACADEMY } from './academy'
 
 describe('Opening Academy catalogue', () => {
-  it('contains 20 White openings and 20 Black openings with unique IDs', () => {
-    expect(OPENING_ACADEMY).toHaveLength(40)
-    expect(OPENING_ACADEMY.filter((entry) => entry.side === 'w')).toHaveLength(20)
+  it('contains 30 White openings and 30 Black openings with unique IDs', () => {
+    expect(OPENING_ACADEMY).toHaveLength(60)
+    expect(OPENING_ACADEMY.filter((entry) => entry.side === 'w')).toHaveLength(30)
     expect(OPENING_ACADEMY.filter((entry) => entry.side === 'b')).toHaveLength(20)
-    expect(new Set(OPENING_ACADEMY.map((entry) => entry.id)).size).toBe(40)
+    expect(new Set(OPENING_ACADEMY.map((entry) => entry.id)).size).toBe(60)
   })
 
   it('contains legal SAN lines and ends on the side being trained', () => {
