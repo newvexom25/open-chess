@@ -40,7 +40,11 @@ export default function OpeningAcademyTrainer() {
   const { id } = useParams()
   const location = useLocation()
   const customOpening = (location.state as { opening?: { name: string; eco: string; line: string } } | null)?.opening
-  const entry = openingAcademyEntry(id) ?? (customOpening ? { id: 'explorer-search', name: customOpening.name, eco: customOpening.eco, side: 'w' as const, line: customOpening.line, description: 'Practise this opening from the Explorer search. The opponent replies automatically.' } : undefined)
+  const [customSide, setCustomSide] = useState<'w' | 'b'>('w')
+  const entry = useMemo(() => openingAcademyEntry(id) ?? (customOpening ? {
+    id: 'explorer-search', name: customOpening.name, eco: customOpening.eco, side: customSide,
+    line: customOpening.line, description: 'Practise this opening from the Explorer search. The opponent replies automatically.',
+  } : undefined), [id, customOpening, customSide])
   const moves = useMemo(() => entry ? lineToUci(entry) : [], [entry])
   const initial = useMemo(() => entry ? initialPosition(entry.side, moves) : { fen: new Chess().fen(), next: 0 }, [entry, moves])
   const [fen, setFen] = useState(initial.fen)
@@ -143,6 +147,7 @@ export default function OpeningAcademyTrainer() {
             </div>
           </div>
           <p className="text-sm text-fg-2">{entry.description}</p>
+          {customOpening && <div className="grid grid-cols-2 gap-2"><button className={`btn ${customSide === "w" ? "btn-primary" : ""}`} onClick={() => setCustomSide("w")}>Practise as White</button><button className={`btn ${customSide === "b" ? "btn-primary" : ""}`} onClick={() => setCustomSide("b")}>Practise as Black</button></div> }
           <div className="rounded-lg bg-panel-2 p-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wide text-fg-3">Move coordinates · in order</div>
             <ol className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
