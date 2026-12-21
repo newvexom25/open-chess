@@ -229,9 +229,9 @@
 }
 
 .app-logo-mark {
-  background: var(--logo-bg);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 17%, transparent), 0 5px 12px rgb(0 0 0 / 0.22);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .app-logo-mark piece.white {
   filter: var(--logo-knight-filter);

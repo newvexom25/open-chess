@@ -1,4 +1,4 @@
-import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { Capacitor } from '@capacitor/core'
 import { useSettings, type SoundSet } from '../settings'
 
@@ -93,10 +93,21 @@ export function preloadSounds(set: SoundSet = useSettings.getState().soundSet) {
   for (const k of KINDS) void load(set, k)
 }
 
+/** A small selection tick when a board piece becomes selected. */
+export function hapticSelect() {
+  const s = useSettings.getState()
+  if (s.haptics && Capacitor.isNativePlatform()) void Haptics.selectionChanged().catch(() => {})
+}
+
+function hapticCheckmate() {
+  const s = useSettings.getState()
+  if (s.haptics && Capacitor.isNativePlatform()) void Haptics.notification({ type: NotificationType.SUCCESS }).catch(() => {})
+}
+
 export function play(kind: SoundKind) {
   const s = useSettings.getState()
   if (s.haptics && Capacitor.isNativePlatform() && (kind === 'move' || kind === 'capture' || kind === 'check' || kind === 'castle')) {
-    void Haptics.impact({ style: s.hapticIntensity === 'strong' ? ImpactStyle.Heavy : s.hapticIntensity === 'light' ? ImpactStyle.Light : ImpactStyle.Medium })
+    void Haptics.impact({ style: s.hapticIntensity === 'strong' ? ImpactStyle.Heavy : s.hapticIntensity === 'light' ? ImpactStyle.Light : ImpactStyle.Medium }).catch(() => {})
   }
   if (!s.sound) return
   const a = audio()
@@ -114,5 +125,11 @@ export function play(kind: SoundKind) {
 
 /** Picks the right sound for a chess.js move: its SAN marks checks, promotions, castling and captures. */
 export function playMoveSound(m: { san: string }) {
+  // Checkmate gets a distinct success notification, not a regular move/check pulse.
+  if (m.san.includes('#')) {
+    hapticCheckmate()
+    play('end')
+    return
+  }
   play(sanSound(m.san))
 }
