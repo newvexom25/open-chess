@@ -45,6 +45,7 @@ export default function OpeningAcademyTrainer() {
   const [nextMove, setNextMove] = useState(initial.next)
   const [feedback, setFeedback] = useState('')
   const [complete, setComplete] = useState(false)
+  const [boardRevision, setBoardRevision] = useState(0)
 
   useEffect(() => {
     setFen(initial.fen)
@@ -69,12 +70,14 @@ export default function OpeningAcademyTrainer() {
     const candidate = `${from}${to}${promotion ?? ''}`
     if (candidate !== moves[nextMove]) {
       setFeedback('Not the move in this training line. Try another move.')
+      setBoardRevision((revision) => revision + 1)
       return
     }
     const chess = new Chess(fen)
     const played = chess.move({ from, to, promotion })
     if (!played) {
       setFeedback('That move is not legal in this position.')
+      setBoardRevision((revision) => revision + 1)
       return
     }
     let index = nextMove + 1
@@ -110,6 +113,7 @@ export default function OpeningAcademyTrainer() {
     <BoardLayout
       board={
         <Board
+          key={boardRevision}
           fen={fen}
           orientation={entry.side}
           movable={!complete ? entry.side : 'none'}
