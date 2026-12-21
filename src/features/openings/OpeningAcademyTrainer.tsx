@@ -61,6 +61,15 @@ export default function OpeningAcademyTrainer() {
     setComplete(false)
   }, [initial])
 
+  const coordinateMoves = useMemo(() => {
+    if (!entry) return []
+    const chess = new Chess()
+    return entry.line.split(' ').map((san, index) => {
+      const move = chess.move(san)
+      return move ? { index, from: move.from, to: move.to, number: Math.floor(index / 2) + 1, side: index % 2 === 0 ? 'w' : 'b' } : null
+    }).filter((move): move is NonNullable<typeof move> => move !== null)
+  }, [entry])
+
   if (!entry) {
     return (
       <div className="mx-auto max-w-2xl p-4">
@@ -114,14 +123,6 @@ export default function OpeningAcademyTrainer() {
   }
   const nextUci = moves[nextMove]
   const arrow = nextUci ? [{ orig: nextUci.slice(0, 2) as Key, dest: nextUci.slice(2, 4) as Key }] : []
-  const coordinateMoves = useMemo(() => {
-    if (!entry) return []
-    const chess = new Chess()
-    return entry.line.split(' ').map((san, index) => {
-      const move = chess.move(san)
-      return move ? { index, from: move.from, to: move.to, number: Math.floor(index / 2) + 1, side: index % 2 === 0 ? 'w' : 'b' } : null
-    }).filter((move): move is NonNullable<typeof move> => move !== null)
-  }, [entry])
   const playedCount = nextMove
   const totalMoves = moves.length
   const learnerMoves = Math.ceil(totalMoves / 2)
