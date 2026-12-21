@@ -287,7 +287,9 @@ function base64ToBlob(value: string, type = 'application/wasm'): Blob {
   const binary = atob(value)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return new Blob([bytes], { type })
+  const buffer = new ArrayBuffer(bytes.length)
+  new Uint8Array(buffer).set(bytes)
+  return new Blob([buffer], { type })
 }
 
 export async function exportBackup(): Promise<string> {
