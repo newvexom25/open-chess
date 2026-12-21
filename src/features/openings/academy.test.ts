@@ -6,7 +6,7 @@ describe('Opening Academy catalogue', () => {
   it('contains 30 White openings and 30 Black openings with unique IDs', () => {
     expect(OPENING_ACADEMY).toHaveLength(60)
     expect(OPENING_ACADEMY.filter((entry) => entry.side === 'w')).toHaveLength(30)
-    expect(OPENING_ACADEMY.filter((entry) => entry.side === 'b')).toHaveLength(20)
+    expect(OPENING_ACADEMY.filter((entry) => entry.side === 'b')).toHaveLength(30)
     expect(new Set(OPENING_ACADEMY.map((entry) => entry.id)).size).toBe(60)
   })
 
