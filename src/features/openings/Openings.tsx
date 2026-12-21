@@ -22,6 +22,7 @@ import { stamp } from '../../db/stamp'
 import { fmtCompact } from '../../i18n/format'
 import { MoveNav } from '../analysis/MoveNav'
 
+const EMPTY_FAVOURITES: string[] = []
 type Tab = 'explorer' | 'repertoire' | 'academy'
 const TABS: readonly Tab[] = ['explorer', 'repertoire', 'academy']
 
@@ -456,7 +457,7 @@ type AcademyFilter = 'all' | 'w' | 'b' | 'favorites'
 function AcademyPanel() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<AcademyFilter>('all')
-  const favourites = useLiveQuery(() => kvGet<string[]>(ACADEMY_FAVOURITES_KEY, []), []) ?? []
+  const favourites = useLiveQuery(() => kvGet<string[]>(ACADEMY_FAVOURITES_KEY, []), []) ?? EMPTY_FAVOURITES
   const completed = useLiveQuery(() => kvGet<string[]>(ACADEMY_PROGRESS_KEY, []), []) ?? []
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
