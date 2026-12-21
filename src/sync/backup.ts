@@ -1,4 +1,4 @@
-import type { CloneRow, SyncRow, SyncTable } from '../db/db'
+import type { CloneRow, CustomBotRow, CustomEngineRow, SyncRow, SyncTable } from '../db/db'
 
 /**
  * The clones of a backup file. Older backups have none (undefined is fine); anything else must be
@@ -46,4 +46,36 @@ export function readBackupRows(table: SyncTable, raw: unknown): SyncRow[] {
     if (!ok) throw new Error(`bad row in ${table}`)
   }
   return raw as SyncRow[]
+}
+
+
+/** Local custom opponents are included in device backups but remain excluded from cloud sync. */
+export function readBackupCustomBots(raw: unknown): CustomBotRow[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) throw new Error('bad custom bots')
+  for (const row of raw as Partial<CustomBotRow>[]) {
+    if (typeof row?.id !== 'string' || typeof row.name !== 'string' || typeof row.elo !== 'number' || !Number.isFinite(row.elo) || typeof row.createdAt !== 'number' || typeof row.updatedAt !== 'number' || (row.avatarImage !== undefined && typeof row.avatarImage !== 'string')) {
+      throw new Error('bad row in custom bots')
+    }
+  }
+  return raw as CustomBotRow[]
+}
+
+export type BackupCustomEngine = Omit<CustomEngineRow, 'wasm'> & { wasmBase64?: string; wasmType?: string }
+
+/** Engine source and its optional paired WASM file are validated before any database writes. */
+export function readBackupCustomEngines(raw: unknown): BackupCustomEngine[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) throw new Error('bad custom engines')
+  for (const row of raw as Partial<BackupCustomEngine>[]) {
+    if (typeof row?.id !== 'string' || typeof row.name !== 'string' || typeof row.source !== 'string' || typeof row.createdAt !== 'number' || typeof row.updatedAt !== 'number' ||
+      (row.protocol !== undefined && row.protocol !== 'uci' && row.protocol !== 'xboard') ||
+      (row.avatarImage !== undefined && typeof row.avatarImage !== 'string') ||
+      (row.wasmBase64 !== undefined && typeof row.wasmBase64 !== 'string') ||
+      (row.wasmType !== undefined && typeof row.wasmType !== 'string')) {
+      throw new Error('bad row in custom engines')
+    }
+    if (row.wasmBase64 && !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(row.wasmBase64)) throw new Error('bad WASM backup')
+  }
+  return raw as BackupCustomEngine[]
 }
