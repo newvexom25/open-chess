@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowsClockwise, DotsThreeVertical, Trash, UsersThree } from '@phosphor-icons/react'
 import { ConfirmSheet, EmptyState, ErrorNotice, PageHeader, Panel, Picker, Segmented, SectionTitle, Sheet, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
+import { readAvatarImage } from '../../ui/avatar'
 import { db, type CloneRow } from '../../db/db'
 import { sharedEngine } from '../../engine/engine'
 import { fmtDecimal } from '../../i18n/format'
@@ -79,7 +80,8 @@ export default function CloneManager() {
     try {
       const row = await buildClone(opts, sharedEngine(), report, ctrl.signal)
       if (ctrl.signal.aborted) return
-      await db.clones.put(row)
+      const previous = opts.id ? await db.clones.get(opts.id) : undefined
+      await db.clones.put({ ...row, avatarImage: previous?.avatarImage, customElo: previous?.customElo })
       toast(t('clone.ready', { name: row.name }), 'success')
       setOptionsOpen(false)
     } catch (e) {
@@ -193,6 +195,8 @@ export default function CloneManager() {
                   onPlay={(to) => guard(`clone-${c.id}`, () => nav(to))}
                   onUpdate={() => void run({ source: c.source, username: c.username, period: c.period, name: c.name, id: c.id })}
                   onDelete={() => setRemoving(c)}
+                  onRename={(name) => void db.clones.update(c.id, { name, updatedAt: Date.now() })}
+                  onAvatarChange={(avatarImage) => void db.clones.update(c.id, { avatarImage, updatedAt: Date.now() })}
                 />
               ))}
             </div>
@@ -222,6 +226,8 @@ function CloneCard({
   onPlay,
   onUpdate,
   onDelete,
+  onRename,
+  onAvatarChange,
 }: {
   clone: CloneRow
   busy: boolean
@@ -230,6 +236,8 @@ function CloneCard({
   onPlay: (to: string) => void
   onUpdate: () => void
   onDelete: () => void
+  onRename: (name: string) => void
+  onAvatarChange: (image: string | undefined) => void
 }) {
   const { t } = useTranslation()
   const bot = cloneBot(clone, '')
@@ -239,6 +247,8 @@ function CloneCard({
   const fav = favourites(clone.book)
   const rates = errorRates(clone.errors)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [name, setName] = useState(clone.name)
+  useEffect(() => setName(clone.name), [clone.name])
   return (
     <>
     <Panel className="p-4">
@@ -272,7 +282,34 @@ function CloneCard({
       </div>
     </Panel>
     <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Clone options">
-      <div className="grid gap-2">
+      <div className="grid gap-3">
+        <div className="flex items-center gap-3">
+          <BotAvatar bot={bot} size={56} />
+          <label className="btn flex-1 cursor-pointer">
+            Change image
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (!file) return
+                void readAvatarImage(file)
+                  .then((image) => { onAvatarChange(image); toast('Clone image updated.', 'success') })
+                  .catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not read image.', 'error'))
+              }}
+            />
+          </label>
+          {clone.avatarImage && <button className="btn" onClick={() => { onAvatarChange(undefined); toast('Clone image removed.', 'success') }}>Remove</button>}
+        </div>
+        <label className="grid gap-1 text-sm font-semibold text-fg-2">
+          Clone name
+          <input className="field" value={name} maxLength={32} onChange={(event) => setName(event.target.value.slice(0, 32))} />
+        </label>
+        <button className="btn btn-primary w-full" disabled={!name.trim() || name.trim() === clone.name} onClick={() => { onRename(name.trim()); toast('Clone name updated.', 'success'); setOptionsOpen(false) }}>
+          Save name
+        </button>
         <button className="btn w-full" onClick={() => { setOptionsOpen(false); onUpdate() }} disabled={busy}>
           <ArrowsClockwise size={18} weight="bold" /> {t('clone.update')}
         </button>

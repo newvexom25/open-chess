@@ -112,6 +112,8 @@ export interface CustomEngineRow {
 
 export interface CloneRow {
   id: string
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
   name: string
   source: 'chesscom' | 'lichess' | 'local'
   username: string
@@ -130,6 +132,8 @@ export interface CloneRow {
 /** A user-created opponent with a chosen playing strength; independent of a player clone. */
 export interface CustomBotRow {
   id: string
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
   name: string
   elo: number
   createdAt: number

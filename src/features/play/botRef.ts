@@ -40,6 +40,7 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
       group: 'intermediate',
       hue: 35,
       style: 'friendly',
+      avatarImage: customBot.avatarImage,
       bio: { es: 'Un bot personalizado con una fuerza elegida por ti.', en: 'A custom opponent with your chosen playing strength.' },
     }
   }

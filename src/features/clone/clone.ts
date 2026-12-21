@@ -282,6 +282,7 @@ export function cloneBot(clone: CloneRow, bio: string): Bot {
     hue: cloneHue(clone.username),
     style: 'calm',
     bio: { es: bio, en: bio },
+    avatarImage: clone.avatarImage,
     clone,
   }
 }

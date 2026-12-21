@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DotsThreeVertical, PencilSimple, Play, Plus, Trash } from '@phosphor-icons/react'
 import { db } from '../../db/db'
+import { readAvatarImage } from '../../ui/avatar'
 import { ConfirmSheet, EmptyState, PageHeader, Panel, Sheet, toast } from '../../ui/kit'
 
 /** Create and manage named Stockfish opponents at a user-selected Elo. This is not a player clone. */
@@ -10,10 +11,11 @@ export default function CustomBotManager() {
   const bots = useLiveQuery(() => db.customBots.orderBy('createdAt').reverse().toArray(), [])
   const [name, setName] = useState('')
   const [elo, setElo] = useState('1000')
+  const [avatarImage, setAvatarImage] = useState('')
   const [saving, setSaving] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [optionsBot, setOptionsBot] = useState<{ id: string; name: string; elo: number } | null>(null)
+  const [optionsBot, setOptionsBot] = useState<{ id: string; name: string; elo: number; avatarImage?: string } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -25,16 +27,17 @@ export default function CustomBotManager() {
     try {
       const now = Date.now()
       if (editingId) {
-        await db.customBots.update(editingId, { name: label, elo: rating, updatedAt: now })
+        await db.customBots.update(editingId, { name: label, elo: rating, avatarImage: avatarImage || undefined, updatedAt: now })
         toast(`${label} updated`, 'success')
       } else {
         const id = typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `custom-bot-${now.toString(36)}-${Math.random().toString(36).slice(2)}`
-        await db.customBots.add({ id, name: label, elo: rating, createdAt: now, updatedAt: now })
+        await db.customBots.add({ id, name: label, elo: rating, avatarImage: avatarImage || undefined, createdAt: now, updatedAt: now })
         toast(`${label} created`, 'success')
       }
       setName('')
+      setAvatarImage('')
       setEditingId(null)
       setOptionsOpen(false)
     } catch {
@@ -65,7 +68,7 @@ export default function CustomBotManager() {
             <h2 className="font-bold">Create your own bot</h2>
             <p className="mt-1 text-sm text-fg-3">Choose a name and playing strength. This opponent uses OpenChess's built-in engine and is separate from player clones.</p>
           </div>
-          <button type="button" className="btn btn-primary w-full" onClick={() => { setEditingId(null); setName(''); setElo('1000'); setOptionsOpen(true) }}>
+          <button type="button" className="btn btn-primary w-full" onClick={() => { setEditingId(null); setName(''); setElo('1000'); setAvatarImage(''); setOptionsOpen(true) }}>
             <Plus size={18} weight="bold" /> Create bot options
           </button>
         </Panel>
@@ -76,6 +79,24 @@ export default function CustomBotManager() {
               Bot name
               <input className="field" value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} maxLength={32} required placeholder="My training bot" />
             </label>
+            <div className="flex items-center gap-3">
+              {avatarImage ? <img src={avatarImage} alt="Bot portrait preview" className="h-14 w-14 rounded-lg object-cover" /> : <div className="grid h-14 w-14 place-items-center rounded-lg bg-raise text-lg font-bold">{name.trim().slice(0, 1).toUpperCase() || '?'}</div>}
+              <label className="btn cursor-pointer">
+                Change image
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0]
+                    event.currentTarget.value = ''
+                    if (!file) return
+                    void readAvatarImage(file).then(setAvatarImage).catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not read image.', 'error'))
+                  }}
+                />
+              </label>
+              {avatarImage && <button type="button" className="btn" onClick={() => setAvatarImage('')}>Remove</button>}
+            </div>
             <label className="grid gap-1 text-sm font-semibold">
               Playing strength <span className="tabular text-fg-2">{Number(elo).toLocaleString()} Elo</span>
               <input type="range" min="100" max="3200" step="50" value={elo} onChange={(event) => setElo(event.target.value)} className="w-full accent-[var(--accent)]" />
@@ -94,13 +115,13 @@ export default function CustomBotManager() {
             <Panel><EmptyState text={bots ? 'No custom bots yet. Create one above to add it to your opponents list.' : 'Loading your bots…'} /></Panel>
           ) : bots.map((bot) => (
             <Panel key={bot.id} className="flex items-center gap-3 p-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-raise text-lg font-extrabold">{bot.name.slice(0, 1).toUpperCase()}</div>
+              {bot.avatarImage ? <img src={bot.avatarImage} alt={`${bot.name} portrait`} className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-raise text-lg font-extrabold">{bot.name.slice(0, 1).toUpperCase()}</div>}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{bot.name}</p>
                 <p className="tabular text-sm text-fg-3">{bot.elo.toLocaleString()} Elo</p>
               </div>
               <Link to={`/play/bot/userbot-${bot.id}`} className="btn btn-primary" aria-label={`Play against ${bot.name}`}><Play size={18} weight="fill" /></Link>
-              <button type="button" className="btn btn-icon" aria-label={`Options for ${bot.name}`} onClick={() => setOptionsBot({ id: bot.id, name: bot.name, elo: bot.elo })}><DotsThreeVertical size={20} /></button>
+              <button type="button" className="btn btn-icon" aria-label={`Options for ${bot.name}`} onClick={() => setOptionsBot({ id: bot.id, name: bot.name, elo: bot.elo, avatarImage: bot.avatarImage })}><DotsThreeVertical size={20} /></button>
             </Panel>
           ))}
         </section>
@@ -110,6 +131,7 @@ export default function CustomBotManager() {
               setEditingId(optionsBot.id)
               setName(optionsBot.name)
               setElo(String(optionsBot.elo))
+              setAvatarImage(optionsBot.avatarImage ?? '')
               setOptionsBot(null)
               setOptionsOpen(true)
             }}><PencilSimple size={18} /> Edit bot</button>
