@@ -32,6 +32,17 @@ export const OPENING_ACADEMY: readonly OpeningAcademyEntry[] = [
   { id: 'trompowsky', name: 'Trompowsky Attack', eco: 'A45', side: 'w', line: 'd4 Nf6 Bg5 e6 e4', description: 'An offbeat attacking setup that can disrupt Black’s normal development.' },
   { id: 'english-opening', name: 'English Opening', eco: 'A10', side: 'w', line: 'c4 e5 Nc3 Nf6 g3', description: 'Flank pressure, flexible central control and kingside fianchetto plans.' },
 
+  { id: 'reti-opening', name: 'Réti Opening', eco: 'A04', side: 'w', line: 'Nf3 d5 c4 e6 g3 Nf6 Bg2', description: 'A flexible flank opening that pressures the centre from the wings.' },
+  { id: 'nimzo-larsen', name: 'Nimzo-Larsen Attack', eco: 'A01', side: 'w', line: 'b3 d5 Bb2 Nf6 e3 e6 Nf3', description: 'A fianchetto setup that targets the centre with long-range pieces.' },
+  { id: 'bird-opening', name: 'Bird Opening', eco: 'A02', side: 'w', line: 'f4 d5 Nf3 Nf6 e3 g6', description: 'A space-gaining first move with flexible attacking plans.' },
+  { id: 'vienna-game', name: 'Vienna Game', eco: 'C25', side: 'w', line: 'e4 e5 Nc3 Nf6 g3 d5 exd5 Nxd5', description: 'A flexible development system that can build into a kingside attack.' },
+  { id: 'four-knights-game', name: 'Four Knights Game', eco: 'C46', side: 'w', line: 'e4 e5 Nf3 Nc6 Nc3 Nf6', description: 'Fast development and central control in a balanced open game.' },
+  { id: 'colle-system', name: 'Colle System', eco: 'D04', side: 'w', line: 'd4 d5 Nf3 Nf6 e3 e6 Bd3', description: 'A compact setup that prepares central and kingside play.' },
+  { id: 'jobava-london', name: 'Jobava London', eco: 'D00', side: 'w', line: 'd4 d5 Nc3 Nf6 Bf4', description: 'An active London variation with early piece pressure.' },
+  { id: 'torre-attack', name: 'Torre Attack', eco: 'A46', side: 'w', line: 'd4 Nf6 Nf3 e6 Bg5', description: 'A pin-based setup that can lead to direct kingside plans.' },
+  { id: 'veresov-attack', name: 'Veresov Attack', eco: 'D00', side: 'w', line: 'd4 Nf6 Nc3 d5 Bg5', description: 'Quick development with pressure on Black’s central pieces.' },
+  { id: 'polish-opening', name: 'Polish Opening', eco: 'A00', side: 'w', line: 'b4 e5 Bb2 Bxb4', description: 'An unusual flank opening that invites an imbalanced position.' },
+
   { id: 'sicilian-najdorf', name: 'Sicilian Najdorf', eco: 'B90', side: 'b', line: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', description: 'A highly dynamic defence with counterplay on both wings.' },
   { id: 'sicilian-dragon', name: 'Sicilian Dragon', eco: 'B70', side: 'b', line: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6', description: 'A sharp fianchetto system with active-piece and counterattacking ideas.' },
   { id: 'sicilian-sveshnikov', name: 'Sicilian Sveshnikov', eco: 'B33', side: 'b', line: 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5', description: 'Dynamic imbalance, strong central play and tactical opportunities.' },
@@ -52,6 +63,17 @@ export const OPENING_ACADEMY: readonly OpeningAcademyEntry[] = [
   { id: 'modern-benoni', name: 'Modern Benoni', eco: 'A60', side: 'b', line: 'd4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 g6', description: 'An imbalanced defence with active piece play and tactical counterplay.' },
   { id: 'slav-defence', name: 'Slav Defence', eco: 'D10', side: 'b', line: 'd4 d5 c4 c6 Nc3 Nf6', description: 'A reliable structure that keeps the position flexible and counterattacking.' },
   { id: 'budapest-gambit', name: 'Budapest Gambit', eco: 'A51', side: 'b', line: 'd4 Nf6 c4 e5 dxe5 Ng4', description: 'A surprise gambit that develops rapidly and puts early pressure on White.' },
+
+  { id: 'nimzo-indian', name: 'Nimzo-Indian Defence', eco: 'E20', side: 'b', line: 'd4 Nf6 c4 e6 Nc3 Bb4', description: 'A dynamic pin that contests the centre and creates structural choices.' },
+  { id: 'grunfeld-defence', name: 'Grünfeld Defence', eco: 'D70', side: 'b', line: 'd4 Nf6 c4 g6 Nc3 d5', description: 'A hypermodern counterattack against White’s broad central pawn centre.' },
+  { id: 'queens-indian', name: 'Queen’s Indian Defence', eco: 'E12', side: 'b', line: 'd4 Nf6 c4 e6 Nf3 b6', description: 'A flexible fianchetto defence that applies pressure on the centre.' },
+  { id: 'dutch-defence', name: 'Dutch Defence', eco: 'A80', side: 'b', line: 'd4 f5 c4 Nf6 Nc3 e6', description: 'An ambitious kingside setup that fights for space from the first move.' },
+  { id: 'benoni-defence', name: 'Modern Benoni', eco: 'A60', side: 'b', line: 'd4 Nf6 c4 c5 d5 e6', description: 'An asymmetrical defence with active piece play and counterplay.' },
+  { id: 'benko-gambit', name: 'Benko Gambit', eco: 'A57', side: 'b', line: 'd4 Nf6 c4 c5 d5 b5', description: 'A queenside pawn sacrifice for long-term pressure on open files.' },
+  { id: 'slav-defence', name: 'Slav Defence', eco: 'D10', side: 'b', line: 'd4 d5 c4 c6 Nf3 Nf6', description: 'A solid central structure with active piece development.' },
+  { id: 'semi-slav', name: 'Semi-Slav Defence', eco: 'D43', side: 'b', line: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6', description: 'A resilient centre that can lead to sharp tactical variations.' },
+  { id: 'petrov-defence', name: 'Petrov Defence', eco: 'C42', side: 'b', line: 'e4 e5 Nf3 Nf6', description: 'A direct central counterattack that creates balanced development.' },
+  { id: 'philidor-defence', name: 'Philidor Defence', eco: 'C41', side: 'b', line: 'e4 e5 Nf3 d6', description: 'A compact centre that supports flexible development and counterplay.' },
 ] as const
 
 export function openingAcademyEntry(id: string | undefined): OpeningAcademyEntry | undefined {
