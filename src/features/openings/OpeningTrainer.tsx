@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { ArrowRight, Brain } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
 import { EmptyState, Panel } from '../../ui/kit'
-import { answerQuality, cardCount, dueCards, grade, nextInSession, previousMove } from './repertoire'
+import { answerQuality, cardCount, dueCards, grade, lineMoves, nextInSession, previousMove } from './repertoire'
 import type { RepertoireRow } from '../../db/db'
 import { START_FEN } from '../../chess/util'
 import { uciArrow } from '../../board/shapes'
@@ -23,6 +23,8 @@ export default function OpeningTrainer() {
 function Trainer({ side }: { side: 'w' | 'b' }) {
   const { t } = useTranslation()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  const requestedLine = params.get('line')
   const [queue, setQueue] = useState<RepertoireRow[] | null>(null)
   /** cards on this side, due or not: none means the repertoire has no lines yet */
   const [total, setTotal] = useState<number | null>(null)
@@ -43,13 +45,15 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   }
 
   const load = useCallback(async () => {
-    const q = await dueCards(side)
-    setTotal(q.length ? q.length : await cardCount(side))
+    const due = await dueCards(side)
+    const targets = requestedLine ? lineMoves(requestedLine, side) : null
+    const q = targets ? due.filter((row) => targets.get(row.epd)?.uci === row.uci) : due
+    setTotal(requestedLine ? q.length : q.length ? q.length : await cardCount(side))
     missed.current = []
     reasking.current = false
     setQueue(q)
     show(q[0] ?? null)
-  }, [side])
+  }, [side, requestedLine])
 
   useEffect(() => {
     void load()
@@ -92,7 +96,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
 
   // the move to play after a miss, as an arrow
   const shapes: DrawShape[] | undefined = useMemo(() => {
-    if (!card || result !== 'wrong' || flashing) return undefined
+    if (!card || result === 'right' || flashing) return undefined
     return [uciArrow(card.uci, 'green')]
   }, [card, result, flashing])
   const canMove = card && pz.status === 'playing'
@@ -148,7 +152,12 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
                 />
               )}
             </div>
-            {card && <p className="mt-3 truncate text-sm text-fg-3">{card.line}</p>}
+            {card && (
+              <div className="mt-3">
+                <p className="truncate text-sm text-fg-3">{card.line}</p>
+                <p className="mt-1 font-mono text-xs text-fg-2">{card.uci.slice(0, 2)} → {card.uci.slice(2, 4)}{card.uci.length > 4 ? ` = ${card.uci.slice(4).toUpperCase()}` : ''}</p>
+              </div>
+            )}
           </div>
           {(result === 'right' || result === 'fixed') && (
             <div className="border-t border-line p-3">

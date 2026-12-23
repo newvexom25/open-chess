@@ -35,7 +35,7 @@ describe('botFromRef', () => {
     const ref = resolveBot('custom-engine1')
     expect(ref).toEqual({ kind: 'customEngine', engineId: 'engine1' })
     expect(botFromRef(ref, undefined, '', customEngine)).toMatchObject({
-      id: 'custom-engine1', name: 'Test Engine', group: 'engine', customEngineId: 'engine1', customEngineSource: customEngine.source,
+      id: 'custom-engine1', name: 'Test Engine', elo: 0, group: 'engine', customEngineId: 'engine1', customEngineSource: customEngine.source,
     })
     expect(botFromRef(ref)).toBeUndefined()
   })

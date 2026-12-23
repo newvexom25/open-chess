@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readBackupClones, readBackupRows } from './backup'
+import { readBackupClones, readBackupCustomEngines, readBackupDeviceState, readBackupRows } from './backup'
 
 const clone = { id: 'c1', name: 'ana', source: 'lichess', username: 'ana', period: 'year', createdAt: 5, games: 10, elo: 1500, book: {} }
 
@@ -70,5 +70,36 @@ describe('readBackupRows', () => {
 
   it('rejects the whole table for one bad row among good ones', () => {
     expect(() => readBackupRows('games', [game, { ...game, id: 'g2', white: 3 }])).toThrow()
+  })
+})
+
+describe('readBackupCustomEngines', () => {
+  const engine = { id: 'engine-1', name: 'Test engine', source: 'self.onmessage = () => {}; // uci', createdAt: 1, updatedAt: 2 }
+
+  it('accepts valid locally backed-up JavaScript UCI engines and older files without them', () => {
+    expect(readBackupCustomEngines([engine])).toEqual([engine])
+    expect(readBackupCustomEngines(undefined)).toEqual([])
+  })
+
+  it('rejects malformed custom engine entries', () => {
+    expect(() => readBackupCustomEngines({})).toThrow('bad custom engines')
+    expect(() => readBackupCustomEngines([{ ...engine, source: 'not a UCI worker' }])).toThrow('bad row in custom engines')
+    expect(() => readBackupCustomEngines([{ ...engine, updatedAt: Number.NaN }])).toThrow('bad row in custom engines')
+  })
+})
+
+describe('readBackupDeviceState', () => {
+  it('accepts app-owned progress keys and old backups without device state', () => {
+    expect(readBackupDeviceState({ 'oc-analysis': '{}', 'oc-live-bot': '{"fen":"start"}', 'oc-user-chesscom': 'player' })).toEqual({
+      'oc-analysis': '{}',
+      'oc-live-bot': '{"fen":"start"}',
+      'oc-user-chesscom': 'player',
+    })
+    expect(readBackupDeviceState(undefined)).toEqual({})
+  })
+
+  it('rejects credentials, unknown keys and malformed values', () => {
+    expect(() => readBackupDeviceState({ 'oc-token': 'secret' })).toThrow('bad device state key')
+    expect(() => readBackupDeviceState({ 'oc-live-game': 4 })).toThrow('bad device state value')
   })
 })

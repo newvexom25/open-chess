@@ -1,4 +1,4 @@
-import type { CloneRow, SyncRow, SyncTable } from '../db/db'
+import type { CloneRow, CustomEngineRow, SyncRow, SyncTable } from '../db/db'
 
 /**
  * The clones of a backup file. Older backups have none (undefined is fine); anything else must be
@@ -46,4 +46,47 @@ export function readBackupRows(table: SyncTable, raw: unknown): SyncRow[] {
     if (!ok) throw new Error(`bad row in ${table}`)
   }
   return raw as SyncRow[]
+}
+
+/** Custom engines are device-local, but must travel in a manual backup. */
+export function readBackupCustomEngines(raw: unknown): CustomEngineRow[] {
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw)) throw new Error('bad custom engines')
+  for (const engine of raw as Partial<CustomEngineRow>[]) {
+    if (
+      typeof engine?.id !== 'string' ||
+      typeof engine.name !== 'string' ||
+      !engine.name.trim() ||
+      typeof engine.source !== 'string' ||
+      !/\buci\b/i.test(engine.source) ||
+      new TextEncoder().encode(engine.source).byteLength > 12 * 1024 * 1024 ||
+      typeof engine.createdAt !== 'number' ||
+      !Number.isFinite(engine.createdAt) ||
+      typeof engine.updatedAt !== 'number' ||
+      !Number.isFinite(engine.updatedAt)
+    ) throw new Error('bad row in custom engines')
+  }
+  return raw as CustomEngineRow[]
+}
+
+/** Browser-local progress that is not stored in IndexedDB or synced with an account. */
+const DEVICE_BACKUP_KEYS = new Set(['oc-analysis', 'oc-review-partial'])
+const DEVICE_BACKUP_PREFIXES = ['oc-live-', 'oc-user-']
+
+export function readBackupDeviceState(raw: unknown): Record<string, string> {
+  if (raw === undefined || raw === null) return {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('bad device state')
+  const entries = Object.entries(raw as Record<string, unknown>)
+  let bytes = 0
+  const out: Record<string, string> = {}
+  for (const [key, value] of entries) {
+    if (!DEVICE_BACKUP_KEYS.has(key) && !DEVICE_BACKUP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      throw new Error('bad device state key')
+    }
+    if (typeof value !== 'string') throw new Error('bad device state value')
+    bytes += new TextEncoder().encode(value).byteLength
+    if (bytes > 20 * 1024 * 1024) throw new Error('bad device state size')
+    out[key] = value
+  }
+  return out
 }

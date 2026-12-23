@@ -20,7 +20,7 @@ export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot:
   const lang = useSettings((s) => s.lang)
   const customRows = useLiveQuery(() => db.customEngines.toArray(), [])
   const customBots = useMemo(() => (customRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((bot): bot is Bot => !!bot), [customRows])
-  const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
+  const allBots = STANDARD_BOTS
   return (
     // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
@@ -45,6 +45,27 @@ export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot:
           </div>
         </div>
       ))}
+      {customBots.length > 0 && (
+        <section className="col-span-2 min-w-0 rounded-xl border border-line bg-panel p-3">
+          <h2 className="mb-2 px-1 text-sm font-bold text-fg-3">{t('bots.group.engine')}</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {customBots.map((b) => (
+              <button
+                key={b.id}
+                onClick={() => onSelect(b)}
+                className={`flex min-w-0 items-center gap-2 rounded-lg p-2 text-left transition-transform duration-150 active:scale-[0.98] ${pickedClass(b.id === selected.id)}`}
+                aria-pressed={b.id === selected.id}
+              >
+                <BotAvatar bot={b} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold">{botName(b, lang)}</span>
+                  <span className="block text-xs text-fg-3">{t('play.custom')}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

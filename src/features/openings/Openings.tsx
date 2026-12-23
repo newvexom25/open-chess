@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowsDownUp, Plus, MagnifyingGlass, ArrowCounterClockwise, Trash, Brain } from '@phosphor-icons/react'
@@ -25,6 +25,7 @@ const TABS: readonly Tab[] = ['explorer', 'repertoire']
 
 export default function Openings() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   // the tab lives in the URL, so a reload or coming back from the trainer opens the same one (as in Play and Import)
   const [tab, setTab] = useUrlState<Tab>('tab', 'explorer', TABS)
   const game = useGame()
@@ -91,12 +92,13 @@ export default function Openings() {
     game.move(from, to, promotion, true, true)
   }
 
-  const addToRepertoire = async () => {
-    if (saving) return
+  const addToRepertoire = async (practice = false) => {
+    if (saving || game.ply === 0) return
     setSaving(true)
     try {
-      const n = await addLine(game.sans.slice(0, game.ply), orientation)
+      const n = await addLine(game.sans.slice(0, game.ply), orientation, practice)
       toast(`${t('openings.added')} (+${n})`, 'success')
+      if (practice) navigate(`/openings/trainer/${orientation}?line=${encodeURIComponent(game.sans.slice(0, game.ply).join(' '))}`)
     } catch {
       toast(t('common.error'), 'error')
     } finally {
@@ -234,9 +236,14 @@ export default function Openings() {
                 <button className="btn btn-icon" onClick={() => game.reset()} aria-label={t('analysis.reset')} title={t('analysis.reset')}>
                   <ArrowCounterClockwise size={20} weight="bold" />
                 </button>
-                <button className="btn btn-primary px-3 text-ui" onClick={addToRepertoire} disabled={game.ply === 0 || saving}>
-                  <Plus size={18} weight="bold" /> {t('openings.addToRepertoire')}
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button className="btn px-2 text-ui" onClick={() => void addToRepertoire()} disabled={game.ply === 0 || saving}>
+                    <Plus size={18} weight="bold" /> {t('openings.addToRepertoire')}
+                  </button>
+                  <button className="btn btn-primary px-2 text-ui" onClick={() => void addToRepertoire(true)} disabled={game.ply === 0 || saving}>
+                    <Brain size={18} weight="bold" /> {t('openings.train')}
+                  </button>
+                </div>
               </div>
             )}
           </Panel>
