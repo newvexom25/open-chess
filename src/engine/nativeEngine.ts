@@ -9,7 +9,7 @@ export interface NativeEngineInfo {
 interface NativeEnginePlugin {
   chooseArchive(): Promise<NativeEngineInfo>
   installOfficialStockfish(): Promise<NativeEngineInfo>
-  start(options: { id: string }): Promise<void>
+  start(options: { id: string; engineId?: string }): Promise<void>
   send(options: { id: string; command: string }): Promise<void>
   stop(options: { id: string }): Promise<void>
   remove(options: { id: string }): Promise<void>
