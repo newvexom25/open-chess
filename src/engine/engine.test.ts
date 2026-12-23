@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { formatScore, legalMoveCount, parseInfo } from './engine'
+import { formatScore, formatUciPosition, legalMoveCount, parseInfo } from './engine'
 import { normalizeUciLine } from './uci'
+import { Chess } from 'chess.js'
 
 describe('parseInfo', () => {
   const line = 'info depth 18 seldepth 24 multipv 2 score cp 35 nodes 1 nps 1 time 1 pv e2e4 e7e5 g1f3'
@@ -45,6 +46,26 @@ describe('legalMoveCount', () => {
   })
 })
 
+
+
+describe('formatUciPosition', () => {
+  it('uses the canonical startpos command and validates the replayed move history', () => {
+    const chess = new Chess()
+    chess.move('e4')
+    chess.move('c5')
+    expect(formatUciPosition(chess.fen(), { startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4', 'c7c5'] }))
+      .toBe('position startpos moves e2e4 c7c5')
+  })
+
+  it('rejects illegal moves and mismatched FEN/history pairs', () => {
+    expect(() => formatUciPosition('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', {
+      startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e5'],
+    })).toThrow(/Illegal UCI move/)
+    expect(() => formatUciPosition('8/8/8/8/8/8/8/8 w - - 0 1', {
+      startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4'],
+    })).toThrow(/does not match/)
+  })
+})
 
 describe('normalizeUciLine', () => {
   it('removes surrounding whitespace from UCI worker output', () => {
