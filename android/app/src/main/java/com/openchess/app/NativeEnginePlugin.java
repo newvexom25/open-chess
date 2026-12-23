@@ -260,7 +260,13 @@ public class NativeEnginePlugin extends Plugin {
             writers.put(id, new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8)));
             Thread stderrReader = new Thread(() -> {
                 try (BufferedReader err = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
-                    while (err.readLine() != null) { /* drain diagnostics */ }
+                    String line;
+                    while ((line = err.readLine()) != null) {
+                        JSObject event = new JSObject();
+                        event.put("id", id);
+                        event.put("line", "stderr: " + line);
+                        notifyListeners("line", event);
+                    }
                 } catch (Exception ignored) {}
             }, "OpenChess-UCI-stderr-" + id);
             stderrReader.setDaemon(true);
