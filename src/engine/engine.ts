@@ -183,7 +183,7 @@ export class Engine {
     })
 
     const h = opts.history
-    this.send(h?.moves.length ? `position fen ${h.startFen} moves ${h.moves.join(' ')}` : `position fen ${fen}`)
+    this.send(formatUciPosition(fen, h))
     if (opts.movetime) this.send(`go movetime ${opts.movetime}${opts.depth ? ` depth ${opts.depth}` : ''}`)
     else if (opts.depth) this.send(`go depth ${opts.depth}`)
     else this.send('go infinite')

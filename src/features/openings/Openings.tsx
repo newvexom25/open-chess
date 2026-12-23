@@ -142,9 +142,10 @@ export default function Openings() {
                 <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
                   <div className="min-w-0 flex-1">
                     {opening ? (
-                      <div className="truncate font-bold">
+                      <div className="min-w-0 flex-1 truncate font-bold">
                         <span className="tabular text-fg-3">{opening.eco}</span> {opening.name}
                       </div>
+                      <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => navigate("/openings/practice", { state: { opening } })}>Practise</button>
                     ) : (
                       <div className="font-bold text-fg-3">{t('openings.title')}</div>
                     )}
@@ -482,7 +483,7 @@ function AcademyPanel() {
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
       <div className="mb-3">
         <h2 className="text-lg font-extrabold">Opening Academy</h2>
-        <p className="mt-1 text-sm text-fg-3">40 sharp, attacking openings to explore and practise: 20 for White and 20 for Black.</p>
+        <p className="mt-1 text-sm text-fg-3">60 sharp, attacking openings to explore and practise: 30 for White and 30 for Black.</p>
       </div>
       <label className="mb-2 block text-sm font-semibold text-fg-2" htmlFor="academy-search">Search openings</label>
       <input
@@ -498,7 +499,7 @@ function AcademyPanel() {
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: 'All 40' },
+          { value: 'all', label: 'All 60' },
           { value: 'w', label: 'White' },
           { value: 'b', label: 'Black' },
           { value: 'favorites', label: 'Favorites' },
