@@ -201,7 +201,7 @@ export class Engine {
 export function formatUciPosition(fen: string, history?: { startFen: string; moves: string[] }): string {
   if (!history?.moves.length) {
     new Chess(fen) // reject malformed FEN before it reaches a strict native engine
-    return `position fen ${fen}`
+    return fen === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' ? 'position startpos' : `position fen ${fen}`
   }
   const replay = new Chess(history.startFen)
   for (const move of history.moves) {
