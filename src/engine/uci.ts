@@ -69,6 +69,7 @@ export class UciWorker {
       : new Worker(url) as unknown as WorkerTransport
     this.worker.onmessage = (e: MessageEvent) => {
       const line = normalizeUciLine(e.data)
+      this.onLog?.(line)
       for (const listener of this.listeners) listener(line)
     }
     this.worker.onerror = (e: ErrorEvent) => {
