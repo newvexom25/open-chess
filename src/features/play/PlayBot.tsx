@@ -168,7 +168,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
     },
     save: (e) => {
       // a challenge bot is saved at the Elo it ended on
-      const botElo = challenge.plies.current.at(-1)?.elo ?? bot.elo
+      const botElo = bot.customEngineId ? undefined : (challenge.plies.current.at(-1)?.elo ?? bot.elo)
       return saveGame({
         source: 'bot',
         chess: cloneWithHistory(game.chess),
@@ -469,7 +469,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
   const botBar = (
     <PlayerBar
       name={name}
-      rating={challenge.elo}
+      rating={bot.customEngineId ? undefined : challenge.elo}
       {...sideBar(userColor === 'w' ? 'b' : 'w', cap, clock)}
       thinking={thinking ? t('play.thinking') : undefined}
       avatar={<BotAvatar bot={bot} mood={mood} size={40} />}
@@ -521,7 +521,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
                   </>
                 }
               >
-                <BotTitle name={name} elo={challenge.elo} dynamic={!!rules?.dynamic} />
+                <BotTitle name={name} elo={bot.customEngineId ? undefined : challenge.elo} dynamic={!!rules?.dynamic} />
                 {/* the bot's lines are in its bubble over the board; here its story, or a challenge's rule (wrapped, it is the point) */}
                 <p className={`text-sm text-fg-2 ${bot.challenge ? 'line-clamp-3' : 'truncate'}`}>{localize(bot.bio, lang, `bots.${bot.id}.bio`)}</p>
               </BotCard>
