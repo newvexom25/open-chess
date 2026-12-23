@@ -17,7 +17,7 @@ export function botFromRef(ref: BotRef | null | undefined, clone?: CloneRow | nu
     return {
       id: `custom-${customEngine.id}`,
       name: customEngine.name,
-      elo: 3200,
+      elo: 0,
       group: 'engine',
       hue: 140,
       style: 'machine',
