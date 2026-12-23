@@ -142,10 +142,12 @@ export default function Openings() {
                 <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
                   <div className="min-w-0 flex-1">
                     {opening ? (
-                      <div className="min-w-0 flex-1 truncate font-bold">
-                        <span className="tabular text-fg-3">{opening.eco}</span> {opening.name}
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="min-w-0 flex-1 truncate font-bold">
+                          <span className="tabular text-fg-3">{opening.eco}</span> {opening.name}
+                        </div>
+                        <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => navigate('/openings/practice', { state: { opening } })}>Practise</button>
                       </div>
-                      <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => navigate("/openings/practice", { state: { opening } })}>Practise</button>
                     ) : (
                       <div className="font-bold text-fg-3">{t('openings.title')}</div>
                     )}

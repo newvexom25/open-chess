@@ -53,7 +53,7 @@ export function BotGrid({ selected, onSelect, customBots, createdBots = [] }: { 
               <button
                 key={b.id}
                 onClick={() => onSelect(b)}
-                className={`flex w-[calc((100%-0.5rem)/3)] min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${pickedClass(b.id === selected.id)}`}
+                className={`flex w-[32%] min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${pickedClass(b.id === selected.id)}`}
                 aria-pressed={b.id === selected.id}
               >
                 <BotAvatar bot={b} size={40} />
