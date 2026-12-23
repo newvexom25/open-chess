@@ -48,7 +48,7 @@ const REVIEW_QUALITIES: { quality: Quality; label: string }[] = [
 
 function makeChoices(clones: CloneRow[], custom: CustomEngineRow[], customBots: CustomBotRow[]): PlayerChoice[] {
   return [
-    { id: 'stockfish', label: 'Stockfish', kind: 'stockfish', elo: 3200 },
+    { id: 'stockfish', label: 'Stockfish', kind: 'stockfish' },
     ...BOTS.filter((bot) => !bot.challenge).map((bot) => ({ id: 'bot:' + bot.id, label: bot.name, kind: 'bot' as const, elo: bot.elo })),
     ...customBots.map((bot) => ({ id: 'userbot:' + bot.id, label: bot.name, kind: 'bot' as const, elo: bot.elo })),
     ...clones.map((clone) => ({ id: 'clone:' + clone.id, label: 'Clone: ' + clone.name, kind: 'clone' as const, elo: clone.customElo ?? clone.elo, clone })),
@@ -303,7 +303,7 @@ export default function EngineBattle() {
     setMessage('Stopping the match…')
   }
 
-  const ratingLabel = (choice: PlayerChoice) => choice.kind === 'custom' ? 'Unrated' : choice.elo ? String(choice.elo) : '—'
+  const ratingLabel = (choice: PlayerChoice) => choice.kind === 'custom' ? 'Unrated' : choice.kind === 'stockfish' ? 'Full strength' : choice.elo ? String(choice.elo) : '—'
 
   return (
     <div className="mx-auto max-w-6xl pb-8">
