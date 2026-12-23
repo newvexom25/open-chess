@@ -148,8 +148,12 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
                 />
               )}
             </div>
-            {card && <p className="mt-3 truncate text-sm text-fg-3">{card.line}</p>
-              <p className="mt-1 font-mono text-xs text-fg-2">{card.uci.slice(0, 2)} → {card.uci.slice(2, 4)}{card.uci.length > 4 ? ` = ${card.uci.slice(4).toUpperCase()}` : ''}</p>}
+            {card && (
+              <div className="mt-3">
+                <p className="truncate text-sm text-fg-3">{card.line}</p>
+                <p className="mt-1 font-mono text-xs text-fg-2">{card.uci.slice(0, 2)} → {card.uci.slice(2, 4)}{card.uci.length > 4 ? ` = ${card.uci.slice(4).toUpperCase()}` : ''}</p>
+              </div>
+            )}
           </div>
           {(result === 'right' || result === 'fixed') && (
             <div className="border-t border-line p-3">
