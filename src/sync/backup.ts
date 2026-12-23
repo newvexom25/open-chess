@@ -58,7 +58,7 @@ export function readBackupCustomEngines(raw: unknown): CustomEngineRow[] {
       typeof engine.name !== 'string' ||
       !engine.name.trim() ||
       typeof engine.source !== 'string' ||
-      !/\\buci\\b/i.test(engine.source) ||
+      !/\buci\b/i.test(engine.source) ||
       new TextEncoder().encode(engine.source).byteLength > 12 * 1024 * 1024 ||
       typeof engine.createdAt !== 'number' ||
       !Number.isFinite(engine.createdAt) ||
