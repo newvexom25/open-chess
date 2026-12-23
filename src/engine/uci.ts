@@ -63,7 +63,7 @@ export class UciWorker {
   private pending = new Set<(err: Error) => void>()
   private error: Error | null = null
 
-  constructor(url: string, name: string, private readonly onFail?: (err: Error) => void) {
+  constructor(url: string, name: string, private readonly onFail?: (err: Error) => void, private readonly onLog?: (line: string) => void) {
     this.worker = url.startsWith('native-engine://')
       ? new NativeEngineWorker(url.slice('native-engine://'.length), name)
       : new Worker(url) as unknown as WorkerTransport
