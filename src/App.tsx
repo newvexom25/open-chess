@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { App as CapApp } from '@capacitor/app'
+import { registerPlugin } from '@capacitor/core'
 import { Capacitor } from '@capacitor/core'
 import { useTranslation } from 'react-i18next'
 import { StatusBar, Style } from '@capacitor/status-bar'
@@ -8,11 +9,16 @@ import { Layout } from './ui/Layout'
 import { UpdateBanner } from './ui/UpdateBanner'
 import { requestPersistentStorage } from './ui/files'
 import { Toaster, closeTopOverlay, toast } from './ui/kit'
-import { applyDocumentSettings, useResolvedTheme, useSettings } from './settings'
+import { applyDocumentSettings, themeForSkin, useSettings } from './settings'
 import { startSync } from './sync/sync'
 import { preloadSounds } from './chess/sounds'
 import { onShare, useSharedPgn } from './features/import/shared'
 import { APP_ROUTES } from './ui/routes'
+
+interface LauncherIconPlugin {
+  setIcon(options: { skin: 'classic' | 'premium' | 'premium-blue' | 'light' }): Promise<void>
+}
+const LauncherIcon = registerPlugin<LauncherIconPlugin>('LauncherIcon')
 
 /** Android hardware back button closes the open sheet or menu first, then follows router history. */
 function BackButton() {
@@ -46,12 +52,30 @@ function SharedGame() {
 }
 
 export function App() {
-  const theme = useResolvedTheme()
+  const skin = useSettings((s) => s.skin)
+  const displayTheme = themeForSkin(skin)
   const board = useSettings((s) => s.board)
   const lang = useSettings((s) => s.lang)
   const pieces = useSettings((s) => s.pieces)
   const highContrast = useSettings((s) => s.highContrast)
-  useEffect(() => applyDocumentSettings({ theme, board, lang, pieces, highContrast }), [theme, board, lang, pieces, highContrast])
+  useEffect(() => applyDocumentSettings({ theme: displayTheme, skin, board, lang, pieces, highContrast }), [displayTheme, skin, board, lang, pieces, highContrast])
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return
+    let disposed = false
+    let listener: { remove: () => Promise<void> } | undefined
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) return
+      // Apply the selected launcher icon only after the app has left the foreground.
+      void LauncherIcon.setIcon({ skin: useSettings.getState().skin }).catch(() => {})
+    }).then((handle) => {
+      if (disposed) void handle.remove()
+      else listener = handle
+    }).catch(() => {})
+    return () => {
+      disposed = true
+      if (listener) void listener.remove()
+    }
+  }, [])
   useEffect(() => startSync(), [])
   useEffect(() => requestPersistentStorage(), [])
   const soundSet = useSettings((s) => s.soundSet)
@@ -68,11 +92,11 @@ export function App() {
   }, [soundSet])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-    void StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light })
+    void StatusBar.setStyle({ style: displayTheme === 'dark' ? Style.Dark : Style.Light })
     // the rail colour of the theme from styles.css; applyDocumentSettings above has already set data-theme
     const rail = getComputedStyle(document.documentElement).getPropertyValue('--bg-rail').trim()
     if (rail) void StatusBar.setBackgroundColor({ color: rail }).catch(() => {})
-  }, [theme])
+  }, [displayTheme])
 
   return (
     <HashRouter>

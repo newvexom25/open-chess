@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { Crown, ArrowCounterClockwise, SpeakerHigh, SpeakerSlash, Eye } from '@phosphor-icons/react'
 import { QualityIcon } from '../../board/QualityIcon'
 import { formatScore } from '../../engine/engine'
 import { isBestLike, type MoveReview } from './classify'
@@ -9,33 +9,8 @@ import type { CoachExplanation, Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
 import { useSettings } from '../../settings'
-
-function speakCoachText(text: string, lang: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  try {
-    window.speechSynthesis.cancel()
-    const clean = text.replace(/\s+/g, ' ').trim()
-    if (!clean) return
-    const utterance = new SpeechSynthesisUtterance(clean)
-    utterance.lang = lang || 'en'
-    utterance.rate = 1
-    const voices = window.speechSynthesis.getVoices()
-    const language = (lang || 'en').toLowerCase()
-    const voice = voices.find((v) => v.lang.toLowerCase() === language) ?? voices.find((v) => v.lang.toLowerCase().startsWith(language.split('-')[0]))
-    if (voice) utterance.voice = voice
-    const reportProgress = (progress: number) => window.dispatchEvent(new CustomEvent('openchess:coach-progress', { detail: { progress } }))
-    utterance.onstart = () => reportProgress(0)
-    utterance.onboundary = (event) => reportProgress(Math.min(1, (event.charIndex + (event.charLength || 1)) / clean.length))
-    utterance.onend = () => reportProgress(1)
-    utterance.onerror = () => reportProgress(1)
-    window.speechSynthesis.resume()
-    window.speechSynthesis.speak(utterance)
-    // Let the parent board effect attach its listener before the first progress signal.
-    window.setTimeout(() => reportProgress(0), 0)
-  } catch {
-    // Ignore speech synthesis errors on restricted WebViews
-  }
-}
+import { prepareCoachText, speakCoachText, stopCoachSpeech } from '../../nativeTts'
+import { speakableChessText } from './speech'
 
 /** The viewed move: its quality, why, and the best move or a retry. */
 export function Coach({
@@ -46,55 +21,55 @@ export function Coach({
   variation,
   onBest,
   onRetry,
+  onPlayLine,
+  canPlayLine,
   opening,
   variant,
-  preparedSpeech,
+  nextSpeech,
 }: {
   move?: MoveReview
   /** named at the start position, where there is no move to judge yet */
   opening?: string
   /** the variant's name, in the opening's place for a variant game */
   variant?: string
+  /** Prepared narration for the next move, when review preloading is enabled. */
+  nextSpeech?: string
   why: Explanation | null
   /** Rich per-move explanation with varied sentences and step-by-step arrows */
   coach?: CoachExplanation | null
-  /** Speech text prepared with the full game's explanations before the move view opens. */
-  preparedSpeech?: string
   retry: RetryPhase | null
   variation: boolean
   onBest: () => void
   onRetry?: () => void
+  onPlayLine?: () => void
+  canPlayLine?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const speechEnabled = useSettings((s) => s.coachVoice)
+  const speechVoiceId = useSettings((s) => s.coachVoiceId)
+  const speechSpeed = useSettings((s) => s.coachSpeed)
+  const speechPreload = useSettings((s) => s.coachPreload)
+  const speechPreloadAll = useSettings((s) => s.coachPreloadAll)
   const setSettings = useSettings((s) => s.set)
 
   const headline = move ? coachSentence(move, retry, move.san, t) : ''
   const whyText = !move ? null : coach && !retry ? coach.text : why && !retry ? describeWhy(why, t, i18n.language) : null
-  const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : preparedSpeech ?? (whyText ? `${headline}. ${whyText}` : headline)) : ''
+  const spokenLine = move ? (move.quality === 'book' ? '' : retry ? headline : (whyText ? `${headline}. ${whyText}` : headline)) : ''
+  const naturalSpokenLine = speakableChessText(spokenLine)
+  const movePly = move?.ply
 
   useEffect(() => {
-    if (!move || !speechEnabled) {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel()
-        } catch {
-          // ignore
-        }
-      }
+    if (movePly === undefined || !speechEnabled) {
+      stopCoachSpeech()
       return
     }
-    speakCoachText(spokenLine, i18n.language)
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel()
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }, [move?.ply, retry, spokenLine, speechEnabled, i18n.language])
+    return speakCoachText(naturalSpokenLine, i18n.language, speechVoiceId, speechSpeed)
+  }, [movePly, retry, naturalSpokenLine, speechEnabled, speechVoiceId, speechSpeed, i18n.language])
+
+  useEffect(() => {
+    if (!speechEnabled || !speechPreload || speechPreloadAll || !nextSpeech) return
+    void prepareCoachText(speakableChessText(nextSpeech), speechVoiceId, speechSpeed).catch(() => undefined)
+  }, [speechEnabled, speechPreload, speechPreloadAll, nextSpeech, speechVoiceId, speechSpeed])
 
   if (!move)
     return (
@@ -128,10 +103,20 @@ export function Coach({
           <button
             type="button"
             className="btn px-2 py-1"
+            disabled={!canPlayLine}
+            aria-label="Play up to six engine moves"
+            title="Play up to six engine moves"
+            onClick={onPlayLine}
+          >
+            <Eye size={16} weight="bold" />
+          </button>
+          <button
+            type="button"
+            className="btn px-2 py-1"
             aria-pressed={speechEnabled}
-            aria-label="Speak explanation"
-            title="Speak explanation"
-            onClick={() => { if (!speechEnabled) setSettings({ coachVoice: true }); speakCoachText(spokenLine, i18n.language) }}
+            aria-label={speechEnabled ? 'Mute voice' : 'Speak explanation'}
+            title={speechEnabled ? 'Mute voice' : 'Speak explanation'}
+            onClick={() => setSettings({ coachVoice: !speechEnabled })}
           >
             {speechEnabled ? <SpeakerHigh size={16} weight="bold" /> : <SpeakerSlash size={16} weight="bold" />}
           </button>

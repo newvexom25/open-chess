@@ -1,30 +1,34 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Chess } from 'chess.js'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowsDownUp, Plus, MagnifyingGlass, ArrowCounterClockwise, Trash, Brain } from '@phosphor-icons/react'
+import { ArrowsDownUp, Plus, MagnifyingGlass, ArrowCounterClockwise, Trash, Brain, Star } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
 import { useBoardKeys } from '../../board/useBoardKeys'
 import { MoveList } from '../../board/MoveList'
 import { PieceIcon } from '../../board/PieceIcon'
 import { useGame } from '../../chess/useGame'
-import { parseUci } from '../../chess/util'
+import { parseUci, START_FEN } from '../../chess/util'
 import { ErrorNotice, Panel, Segmented, Sheet, Skeleton, focusPageHeading, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import { latestOpening, namedContinuations, searchOpenings, type Opening } from '../../chess/openings'
+import { OPENING_ACADEMY } from './academy'
 import { ExplorerError, cachedExplorer, fetchExplorer, type ExplorerDb, type ExplorerErrorKind, type ExplorerResult } from './explorerApi'
 import { addLine, removeLine } from './repertoire'
-import { db, type RepertoireRow } from '../../db/db'
+import { db, kvGet, kvSet, type RepertoireRow } from '../../db/db'
 import { stamp } from '../../db/stamp'
 import { fmtCompact } from '../../i18n/format'
 import { MoveNav } from '../analysis/MoveNav'
 
-type Tab = 'explorer' | 'repertoire'
-const TABS: readonly Tab[] = ['explorer', 'repertoire']
+const EMPTY_FAVOURITES: string[] = []
+type Tab = 'explorer' | 'repertoire' | 'academy'
+const TABS: readonly Tab[] = ['explorer', 'repertoire', 'academy']
 
 export default function Openings() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   // the tab lives in the URL, so a reload or coming back from the trainer opens the same one (as in Play and Import)
   const [tab, setTab] = useUrlState<Tab>('tab', 'explorer', TABS)
   const game = useGame()
@@ -112,10 +116,10 @@ export default function Openings() {
       <BoardLayout
         board={
           <Board
-            fen={game.fen}
+            fen={tab === 'academy' ? START_FEN : game.fen}
             orientation={orientation}
             movable={tab === 'explorer' ? 'both' : 'none'}
-            lastMove={game.lastMove}
+            lastMove={tab === 'academy' ? null : game.lastMove}
             onMove={(f, to, p) => game.move(f, to, p, true, true)}
           />
         }
@@ -129,6 +133,7 @@ export default function Openings() {
                 options={[
                   { value: 'explorer', label: t('openings.explorer') },
                   { value: 'repertoire', label: t('openings.trainer') },
+                  { value: 'academy', label: 'Opening Academy' },
                 ]}
               />
             </div>
@@ -137,8 +142,11 @@ export default function Openings() {
                 <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
                   <div className="min-w-0 flex-1">
                     {opening ? (
-                      <div className="truncate font-bold">
-                        <span className="tabular text-fg-3">{opening.eco}</span> {opening.name}
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="min-w-0 flex-1 truncate font-bold">
+                          <span className="tabular text-fg-3">{opening.eco}</span> {opening.name}
+                        </div>
+                        <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => navigate('/openings/practice', { state: { opening } })}>Practise</button>
                       </div>
                     ) : (
                       <div className="font-bold text-fg-3">{t('openings.title')}</div>
@@ -220,15 +228,18 @@ export default function Openings() {
                 </div>
                 <MoveList sans={game.sans} ply={game.ply} onSelect={game.goto} className="max-h-28 border-t border-line py-1" />
               </>
-            ) : (
+            ) : tab === 'repertoire' ? (
               <RepertoirePanel
                 onShow={(line, color) => {
                   game.replay(line.split(' '))
                   setOrientation(color)
+                  setTab('explorer')
                 }}
               />
+            ) : (
+              <AcademyPanel />
             )}
-            <MoveNav ply={game.ply} total={game.sans.length} goto={game.goto} />
+            {tab !== 'academy' && <MoveNav ply={game.ply} total={game.sans.length} goto={game.goto} />}
             {tab === 'explorer' && (
               <div className="grid grid-cols-[auto_1fr] gap-1.5 border-t border-line p-2.5">
                 <button className="btn btn-icon" onClick={() => game.reset()} aria-label={t('analysis.reset')} title={t('analysis.reset')}>
@@ -248,6 +259,10 @@ export default function Openings() {
         onPick={(o) => {
           setSearch(false)
           game.replay(o.line.split(' '))
+        }}
+        onPractice={(o) => {
+          setSearch(false)
+          navigate('/openings/practice', { state: { opening: o } })
         }}
       />
     </>
@@ -400,7 +415,7 @@ async function restoreCards(before: RepertoireRow[]) {
   })
 }
 
-function SearchSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (o: Opening) => void }) {
+function SearchSheet({ open, onClose, onPick, onPractice }: { open: boolean; onClose: () => void; onPick: (o: Opening) => void; onPractice: (o: Opening) => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Opening[]>([])
@@ -421,16 +436,203 @@ function SearchSheet({ open, onClose, onPick }: { open: boolean; onClose: () => 
       <input id="opening-q" data-autofocus className="field mb-3" placeholder={t('openings.searchExample')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="max-h-[50dvh] overflow-y-auto">
         {results.map((o) => (
-          <li key={o.epd}>
-            <button className="w-full rounded-ui px-2 py-2 text-left hover:bg-raise" onClick={() => onPick(o)}>
+          <li key={o.epd} className="flex items-center gap-2 rounded-ui px-2 py-2 hover:bg-raise">
+            <button className="min-w-0 flex-1 text-left" onClick={() => onPick(o)}>
               <div className="text-ui font-semibold">
                 <span className="tabular text-fg-3">{o.eco}</span> {o.name}
               </div>
               <div className="truncate text-xs text-fg-3">{o.line}</div>
             </button>
+            <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" onClick={() => onPractice(o)}>Practise</button>
           </li>
         ))}
       </ul>
     </Sheet>
+  )
+}
+
+
+const ACADEMY_FAVOURITES_KEY = 'opening-academy-favourites'
+const ACADEMY_PROGRESS_KEY = 'opening-academy-progress'
+type AcademyFilter = 'all' | 'w' | 'b' | 'favorites'
+
+/** Searchable set of 40 curated attacking openings, independent of the live opening explorer. */
+function AcademyPanel() {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<AcademyFilter>('all')
+  const favourites = useLiveQuery(() => kvGet<string[]>(ACADEMY_FAVOURITES_KEY, []), []) ?? EMPTY_FAVOURITES
+  const completed = useLiveQuery(() => kvGet<string[]>(ACADEMY_PROGRESS_KEY, []), []) ?? []
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return OPENING_ACADEMY.filter((entry) => {
+      if (filter === 'w' && entry.side !== 'w') return false
+      if (filter === 'b' && entry.side !== 'b') return false
+      if (filter === 'favorites' && !favourites.includes(entry.id)) return false
+      return !q || [entry.name, entry.eco, entry.description, entry.id].some((v) => v.toLowerCase().includes(q))
+    })
+  }, [query, filter, favourites])
+
+  const toggleFavourite = async (id: string) => {
+    const next = favourites.includes(id) ? favourites.filter((x) => x !== id) : [...favourites, id]
+    try {
+      await kvSet(ACADEMY_FAVOURITES_KEY, next)
+    } catch {
+      toast('Could not save this favourite.', 'error')
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+      <div className="mb-3">
+        <h2 className="text-lg font-extrabold">Opening Academy</h2>
+        <p className="mt-1 text-sm text-fg-3">60 sharp, attacking openings to explore and practise: 30 for White and 30 for Black.</p>
+      </div>
+      <label className="mb-2 block text-sm font-semibold text-fg-2" htmlFor="academy-search">Search openings</label>
+      <input
+        id="academy-search"
+        className="field mb-3"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search by name or ECO code"
+        autoComplete="off"
+      />
+      <Segmented
+        label="Filter opening list"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'all', label: 'All 60' },
+          { value: 'w', label: 'White' },
+          { value: 'b', label: 'Black' },
+          { value: 'favorites', label: 'Favorites' },
+        ]}
+      />
+      <div className="mt-3 flex items-center justify-between text-xs text-fg-3">
+        <span>{visible.length} openings</span>
+        <span>{completed.length} practised</span>
+      </div>
+      {visible.length === 0 ? (
+        <p className="py-6 text-center text-sm text-fg-3">
+          {filter === 'favorites' && favourites.length === 0 ? 'Your favorites will appear here. Tap the star on an opening to save it.' : 'No openings match this search.'}
+        </p>
+      ) : (
+        <ul className="mt-2 grid gap-2">
+          {visible.map((entry) => {
+            const saved = favourites.includes(entry.id)
+            const done = completed.includes(entry.id)
+            return (
+              <li key={entry.id}>
+                <Panel className="p-3">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <PieceIcon piece="n" color={entry.side} size={30} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-bold">{entry.name}</span>
+                        <span className="tabular text-xs text-fg-3">{entry.eco}</span>
+                        {done && <span className="rounded bg-raise px-1.5 py-0.5 text-[11px] font-semibold text-fg-2">Practised</span>}
+                      </div>
+                      <p className="mt-0.5 text-xs text-fg-3">{entry.side === 'w' ? 'White repertoire' : 'Black repertoire'} · {entry.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon shrink-0"
+                      aria-label={saved ? 'Remove from favorites' : 'Add to favorites'}
+                      aria-pressed={saved}
+                      title={saved ? 'Remove favorite' : 'Save favorite'}
+                      onClick={() => void toggleFavourite(entry.id)}
+                    >
+                      <Star size={19} weight={saved ? 'fill' : 'regular'} className={saved ? 'text-accent' : 'text-fg-3'} />
+                    </button>
+                  </div>
+                  <div className="mt-2">
+                    <OpeningWinEstimate entry={entry} />
+                  </div>
+                  <Link className="btn btn-primary mt-2 w-full" to={`/openings/academy/${entry.id}`}>
+                    <Brain size={17} weight="bold" /> Practise this opening
+                  </Link>
+                </Panel>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-fg-3">
+        Win rates use recorded results from the Lichess Masters database for the position at the end of each sample line. They describe historical master-game results, not a guarantee or personal prediction.
+      </p>
+    </div>
+  )
+}
+
+type OpeningEstimate = { wins: number; draws: number; losses: number; total: number }
+let mastersEstimateQueue: Promise<void> = Promise.resolve()
+
+/** Lichess asks clients not to overlap Explorer calls; keep Academy estimate requests serial. */
+function queuedMastersEstimate(fen: string) {
+  const request = mastersEstimateQueue.then(() => fetchExplorer(fen, 'masters'))
+  mastersEstimateQueue = request.then(() => undefined, () => undefined)
+  return request
+}
+
+function OpeningWinEstimate({ entry }: { entry: (typeof OPENING_ACADEMY)[number] }) {
+  const [estimate, setEstimate] = useState<OpeningEstimate | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<ExplorerErrorKind | 'empty' | null>(null)
+
+  const load = async () => {
+    if (loading || estimate) return
+    setLoading(true)
+    setError(null)
+    try {
+      const chess = new Chess()
+      for (const san of entry.line.split(' ')) chess.move(san)
+      const result = await queuedMastersEstimate(chess.fen())
+      const total = result.white + result.draws + result.black
+      if (!total) {
+        setError('empty')
+        return
+      }
+      setEstimate({
+        wins: entry.side === 'w' ? result.white : result.black,
+        draws: result.draws,
+        losses: entry.side === 'w' ? result.black : result.white,
+        total,
+      })
+    } catch (reason) {
+      setError(reason instanceof ExplorerError ? reason.kind : 'other')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (estimate) {
+    const winRate = (estimate.wins / estimate.total) * 100
+    const drawRate = (estimate.draws / estimate.total) * 100
+    const lossRate = (estimate.losses / estimate.total) * 100
+    return (
+      <div className="rounded-lg bg-panel-2 px-2.5 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-bold text-fg">Masters DB · {entry.side === 'w' ? 'White' : 'Black'} win rate</span>
+          <span className="tabular font-extrabold text-accent">{winRate.toFixed(1)}%</span>
+          <span className="ml-auto tabular text-fg-3">{estimate.total.toLocaleString()} games</span>
+        </div>
+        <p className="mt-1 tabular text-fg-3">Draws {drawRate.toFixed(1)}% · Losses {lossRate.toFixed(1)}%</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-sm" onClick={() => void load()} disabled={loading}>
+        {loading ? 'Loading master-game results…' : 'Load estimated win %'}
+      </button>
+      {error && (
+        <span className="text-xs text-fg-3">
+          {error === 'no-token' ? <>Add a Lichess token in <Link className="underline" to="/settings">Settings</Link> to load results.</> :
+            error === 'unauthorized' ? 'The saved Lichess token was not accepted.' :
+              error === 'rate-limited' ? 'Explorer is rate-limited; try again in about a minute.' :
+                error === 'empty' ? 'No master-game results found for this position.' : 'Could not load master-game results. Check your connection.'}
+        </span>
+      )}
+    </div>
   )
 }

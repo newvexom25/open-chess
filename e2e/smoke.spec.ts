@@ -266,6 +266,8 @@ test('a clone asks before replacing a saved game against another bot, and contin
   ])
   await page.evaluate((g) => localStorage.setItem('oc-live-bot', g), savedPipGame)
   await page.reload()
+  // Reload returns to the default Create clone tab; switch back to the saved clone list.
+  await page.getByRole('radio', { name: 'Your clones' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('You have an unfinished game against Pip')
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
@@ -274,6 +276,8 @@ test('a clone asks before replacing a saved game against another bot, and contin
   // the saved game is against this clone: Continue goes straight back to it
   await page.evaluate((g) => localStorage.setItem('oc-live-bot', g.replace('"pip"', '"clone-e2e"')), savedPipGame)
   await page.reload()
+  // Reload resets the manager to Create clone again; reopen the saved-clone list.
+  await page.getByRole('radio', { name: 'Your clones' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/#\/play\/bot\/clone-e2e\?.*resume=1/)
   await expect(page.getByRole('dialog')).toHaveCount(0)

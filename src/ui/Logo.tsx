@@ -1,13 +1,27 @@
-import { PieceIcon } from '../board/PieceIcon'
+import { useSettings } from '../settings'
 
-export function Logo({ size = 32 }: { size?: number }) {
+import classicLogo from '../assets/logo-classic.svg'
+import premiumLogo from '../assets/logo-premium.svg'
+import premiumBlueLogo from '../assets/logo-premium-blue.svg'
+import lightLogo from '../assets/logo-light.svg'
+
+const LOGOS = {
+  classic: classicLogo,
+  premium: premiumLogo,
+  'premium-blue': premiumBlueLogo,
+  light: lightLogo,
+} as const
+
+/** A fixed, full-size theme mark. The chess piece selector never changes the app identity. */
+export function Logo({ size = 36 }: { size?: number }) {
+  const skin = useSettings((state) => state.skin)
   return (
-    <span
-      className="inline-grid shrink-0 place-items-center rounded-[22%] bg-accent shadow-[0_2px_0_0_var(--accent-lo)]"
+    <img
+      src={LOGOS[skin]}
+      className="app-logo-mark inline-block shrink-0 object-contain"
       style={{ width: size, height: size }}
-      aria-hidden
-    >
-      <PieceIcon piece="n" color="w" size={size * 0.82} />
-    </span>
+      alt="OpenChess"
+      draggable={false}
+    />
   )
 }

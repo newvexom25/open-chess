@@ -30,6 +30,12 @@ export interface SearchResult {
   stopped?: true
 }
 
+export interface EngineRuntimeOptions {
+  threads?: number
+  hashMb?: number
+  onLog?: (line: string) => void
+}
+
 export interface SearchOptions {
   depth?: number
   movetime?: number
@@ -74,16 +80,16 @@ export class Engine {
   /** made on the first position Stockfish does not take */
   private crowded: CrowdedEngine | null = null
 
-  constructor(workerUrl = ENGINE_URL, name = 'Stockfish', private readonly custom = false) {
-    this.uci = new UciWorker(workerUrl, name)
+  constructor(workerUrl = ENGINE_URL, name = 'Stockfish', private readonly custom = false, runtime: EngineRuntimeOptions = {}) {
+    this.uci = new UciWorker(workerUrl, name, undefined, runtime.onLog)
     this.ready = (async () => {
       this.send('uci')
       await this.uci.waitFor((l) => l === 'uciok', 10_000, `${name} did not respond to the UCI handshake`)
-      // phones with little memory get a smaller hash (several engines can be alive at once)
-      if (!this.custom) {
-        const lowMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
-        this.send(`setoption name Hash value ${lowMemory ? 16 : 32}`)
-      }
+      // Keep mobile engine instances predictable: one thread per player and a configurable hash.
+      const threads = Math.max(1, Math.min(4, Math.floor(runtime.threads ?? 1)))
+      const hashMb = Math.max(16, Math.min(256, Math.floor(runtime.hashMb ?? 64)))
+      this.send(`setoption name Threads value ${threads}`)
+      this.send(`setoption name Hash value ${hashMb}`)
       await this.isReady()
     })()
     // callers see the failure through search(); this only keeps it from being reported as unhandled
@@ -101,7 +107,7 @@ export class Engine {
 
   private async isReady() {
     this.send('isready')
-    await this.uci.waitFor((l) => l === 'readyok')
+    await this.uci.waitFor((l) => l === 'readyok', this.custom ? 5_000 : undefined, `${this.custom ? 'Custom engine' : 'Engine'} did not answer isready`)
   }
 
   /** Clears the hash for a new game; queued so it never lands in the middle of a search. */
@@ -167,13 +173,17 @@ export class Engine {
 
     const found = lineCollector(fenTurn(fen) === 'w', multipv, opts.onInfo)
     // stop() moves the generation on: a bestmove that comes after it answers a stopped search
-    const done = this.uci.waitFor(found.take).then((l) => {
+    const done = this.uci.waitFor(
+      found.take,
+      this.custom ? 15_000 : undefined,
+      'Custom engine did not return bestmove within 15 seconds',
+    ).then((l) => {
       const r = found.result(bestmoveOf(l))
       return gen === this.gen ? r : { ...r, stopped: true as const }
     })
 
     const h = opts.history
-    this.send(h?.moves.length ? `position fen ${h.startFen} moves ${h.moves.join(' ')}` : `position fen ${fen}`)
+    this.send(formatUciPosition(fen, h))
     if (opts.movetime) this.send(`go movetime ${opts.movetime}${opts.depth ? ` depth ${opts.depth}` : ''}`)
     else if (opts.depth) this.send(`go depth ${opts.depth}`)
     else this.send('go infinite')
@@ -185,6 +195,25 @@ export class Engine {
     this.uci.terminate(new Error('Engine destroyed'))
     this.crowded?.destroy()
   }
+}
+
+/** Validate and format a UCI position. Standard games use Stockfish's explicit startpos form. */
+export function formatUciPosition(fen: string, history?: { startFen: string; moves: string[] }): string {
+  if (!history?.moves.length) {
+    new Chess(fen) // reject malformed FEN before it reaches a strict native engine
+    return fen === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' ? 'position startpos' : `position fen ${fen}`
+  }
+  const replay = new Chess(history.startFen)
+  for (const move of history.moves) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move)) throw new Error(`Invalid UCI move in engine history: ${move}`)
+    const from = move.slice(0, 2).toLowerCase(), to = move.slice(2, 4).toLowerCase()
+    const promotion = move[4]?.toLowerCase()
+    if (!replay.move({ from, to, ...(promotion ? { promotion } : {}) })) throw new Error(`Illegal UCI move in engine history: ${move}`)
+  }
+  if (replay.fen() !== fen) throw new Error('Engine position does not match its supplied move history.')
+  return history.startFen === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    ? `position startpos moves ${history.moves.join(' ')}`
+    : `position fen ${history.startFen} moves ${history.moves.join(' ')}`
 }
 
 /** Legal moves in `fen`; unknown (Infinity) when chess.js can't read it. */

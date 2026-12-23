@@ -41,9 +41,15 @@ export interface Bot {
   league?: { seed: number; elo: number }
   /** how long it pauses over a move, against the usual (1) */
   tempo?: number
-  /** source for a locally installed single-file UCI worker */
+  /** source for a locally installed single-file browser Worker engine */
   customEngineSource?: string
+  /** Matching local WebAssembly binary for a two-file imported browser engine. */
+  customEngineWasm?: Blob
+  /** Protocol spoken by the worker; defaults to UCI for older saved engines. */
+  customEngineProtocol?: 'uci' | 'xboard'
   customEngineId?: string
+  /** User-selected portrait for a locally installed engine. */
+  avatarImage?: string
 }
 
 /** The bot's name in the given language. */
@@ -289,12 +295,13 @@ export function botById(id: string): Bot | undefined {
 }
 
 /** What a bot id names: a built-in bot, a clone (its row is in the database) or a league rival. */
-export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival } | { kind: 'customEngine'; engineId: string }
+export type BotRef = { kind: 'builtin'; bot: Bot } | { kind: 'clone'; cloneId: string } | { kind: 'rival'; rival: Rival } | { kind: 'customEngine'; engineId: string } | { kind: 'customBot'; customBotId: string }
 
 const CLONE_PREFIX = 'clone-'
 
 /** Reads a bot id; null when it names no bot. */
 export function resolveBot(id: string): BotRef | null {
+  if (id.startsWith('userbot-')) return { kind: 'customBot', customBotId: id.slice('userbot-'.length) }
   if (id.startsWith('custom-')) return { kind: 'customEngine', engineId: id.slice('custom-'.length) }
   if (id.startsWith(CLONE_PREFIX)) return { kind: 'clone', cloneId: id.slice(CLONE_PREFIX.length) }
   const rival = parseRivalId(id)
@@ -484,24 +491,26 @@ export async function playAtElo(
   history?: GameHistory,
   clock?: BotClock,
   style: PlayStyle = 'balanced',
+  thinkingTime?: number,
 ): Promise<string | null> {
   const chess = new Chess(fen)
   const legal = chess.moves({ verbose: true })
   if (!legal.length) return null
   const hist = engineHistory(history)
+  const requestedTime = Number.isFinite(thinkingTime) ? Math.max(100, Math.min(30000, thinkingTime!)) : undefined
   if (elo >= FULL_STRENGTH.elo) {
-    const r = await engine.search(fen, { movetime: budgetMs(FULL_STRENGTH.movetime, clock), history: hist })
+    const r = await engine.search(fen, { movetime: requestedTime ?? budgetMs(FULL_STRENGTH.movetime, clock), history: hist })
     return r.bestmove
   }
   if (elo >= LIMITER_FROM) {
     const styled = style !== 'balanced'
-    const budget = budgetMs(limiterMovetime(elo), clock)
-    // on the clock a style splits the same time between its pick and the look at every move
-    const movetime = styled && clock ? budget * 0.6 : budget
+    const budget = requestedTime ?? budgetMs(limiterMovetime(elo), clock)
+    // Style selection splits a requested thinking budget across the main search and a quick ranking pass.
+    const movetime = styled && (clock || requestedTime) ? budget * 0.6 : budget
     const r = await engine.search(fen, { movetime, elo, history: hist })
     if (!styled || !r.bestmove) return r.bestmove
     // a quick look at every move, to find the ones as good as its pick
-    const ranked = await rankMoves(engine, fen, { history, movetime: clock ? budget * 0.4 : 400 })
+    const ranked = await rankMoves(engine, fen, { history, movetime: clock || requestedTime ? budget * 0.4 : 400 })
     if (!ranked.moves.length) return r.bestmove
     return pickStyled(fen, ranked.moves, r.bestmove, style, styleMargin(elo, style))
   }
@@ -512,7 +521,7 @@ export async function playAtElo(
   if (Math.random() < p.randomP) {
     return uciOf(legal[Math.floor(Math.random() * legal.length)])
   }
-  const r = await engine.search(fen, { depth: p.depth, multipv: p.topN, history: hist })
+  const r = await engine.search(fen, { ...(requestedTime ? { movetime: requestedTime } : { depth: p.depth }), multipv: p.topN, history: hist })
   if (!r.lines.length) return r.bestmove
   // capped, so the style tilts its choice but can't talk it into a much worse move
   const cap = styleMargin(elo, style) / 2

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Chess } from 'chess.js'
-import { Users, PuzzlePiece, Timer, SlidersHorizontal, UsersThree, Ranking, SquaresFour } from '@phosphor-icons/react'
+import { Users, PuzzlePiece, Timer, SlidersHorizontal, UsersThree, Ranking, SquaresFour, Cpu } from '@phosphor-icons/react'
 import { botName, resolveBot, type Bot } from './bots'
 import { BotGrid, BotRow, ColorPicker, type ColorChoice } from './BotGrid'
 import { CHALLENGE_BOTS, DEFAULT_BOT, STANDARD_BOTS } from './standardBots'
@@ -66,6 +66,18 @@ export default function PlayHub() {
   const [tab, setTab] = useUrlState<PlayTab>('tab', 'bots', PLAY_TABS)
   const cloneRows = useLiveQuery(() => db.clones.orderBy('createdAt').reverse().toArray(), [])
   const cloneBots = useMemo(() => (cloneRows ?? []).map((c) => cloneBot(c, t('clone.bio', { name: c.name, count: c.games }))), [cloneRows, t])
+  // Custom engines are also selectable opponents. Keep the selected preview in sync with the
+  // same IndexedDB rows that populate BotGrid; otherwise the UI silently falls back to Iván.
+  const customEngineRows = useLiveQuery(() => db.customEngines.toArray(), [])
+  const customBotRows = useLiveQuery(() => db.customBots.orderBy('createdAt').reverse().toArray(), [])
+  const customEngineBots = useMemo(
+    () => (customEngineRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((b): b is Bot => !!b),
+    [customEngineRows],
+  )
+  const createdBots = useMemo(
+    () => (customBotRows ?? []).map((row) => botFromRef({ kind: 'customBot', customBotId: row.id }, undefined, '', undefined, row)).filter((b): b is Bot => !!b),
+    [customBotRows],
+  )
   // the last bot, colour and clock come back on the next visit; each tab keeps its own pick
   const [memory] = useState(readPlaySetup)
   // a game that ends with "New game" or "Abort" comes back here with its bot and clock in the URL
@@ -77,8 +89,8 @@ export default function PlayHub() {
     if (tab === 'challenges') return CHALLENGE_BOTS.find((b) => b.id === picks.challenges) ?? CHALLENGE_BOTS[0]
     // clones load after the first render: the first one stands in until then
     if (tab === 'clones') return cloneBots.find((b) => b.id === picks.clones) ?? cloneBots[0] ?? DEFAULT_BOT
-    return STANDARD_BOTS.find((b) => b.id === picks.bots) ?? DEFAULT_BOT
-  }, [tab, picks, cloneBots])
+    return STANDARD_BOTS.find((b) => b.id === picks.bots) ?? createdBots.find((b) => b.id === picks.bots) ?? customEngineBots.find((b) => b.id === picks.bots) ?? DEFAULT_BOT
+  }, [tab, picks, cloneBots, customEngineBots, createdBots])
   const select = (bot: Bot) => {
     const next = { ...picks, [tab]: bot.id }
     setPicks(next)
@@ -140,6 +152,7 @@ export default function PlayHub() {
     { to: '/league', icon: Ranking, label: t('league.title') },
     { to: '/variants', icon: SquaresFour, label: t('variants.title') },
     { to: '/play/local', icon: Users, label: t('play.local') },
+    { to: '/engine-battle', icon: Cpu, label: 'Engine battles' },
   ]
 
   return (
@@ -227,7 +240,7 @@ export default function PlayHub() {
       }
       list={
         tab === 'bots' ? (
-          <BotGrid selected={selected} onSelect={select} />
+          <BotGrid selected={selected} onSelect={select} customBots={customEngineBots} createdBots={createdBots} />
         ) : tab === 'clones' ? (
           <div className="space-y-1">
             {cloneBots.length === 0 && cloneRows && (
@@ -293,7 +306,7 @@ export default function PlayHub() {
           <button
             className={`btn btn-lg w-full ${hasSaved ? '' : 'btn-primary'}`}
             onClick={start}
-            disabled={tab === 'clones' && !selected.clone}
+            disabled={(tab === 'clones' && !selected.clone) || (tab === 'bots' && (((picks.bots ?? '').startsWith('custom-') && !customEngineRows) || ((picks.bots ?? '').startsWith('userbot-') && !customBotRows)))}
           >
             {t('play.play')}
           </button>

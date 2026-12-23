@@ -100,12 +100,20 @@ export interface CustomEngineRow {
   id: string
   name: string
   source: string
+  /** Engine protocol spoken by the imported Worker; older rows default to UCI. */
+  protocol?: 'uci' | 'xboard'
+  /** Matching WebAssembly binary for two-file browser engines; stored locally in IndexedDB. */
+  wasm?: Blob
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
   createdAt: number
   updatedAt: number
 }
 
 export interface CloneRow {
   id: string
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
   name: string
   source: 'chesscom' | 'lichess' | 'local'
   username: string
@@ -113,10 +121,23 @@ export interface CloneRow {
   createdAt: number
   games: number
   elo: number
+  /** Optional user-selected playing rating; defaults to the source player's estimated rating. */
+  customElo?: number
   /** EPD of a position where the player was to move → UCI → times played */
   book: Record<string, Record<string, number>>
   /** errors per phase; missing when no game could be analysed */
   errors?: Record<'opening' | 'middlegame' | 'endgame', ErrorCounts>
+}
+
+/** A user-created opponent with a chosen playing strength; independent of a player clone. */
+export interface CustomBotRow {
+  id: string
+  /** Optional user-selected portrait stored locally as a compact data URL. */
+  avatarImage?: string
+  name: string
+  elo: number
+  createdAt: number
+  updatedAt: number
 }
 
 /** Small key/value records: ratings, settings, rush records, bot results. */
@@ -132,6 +153,7 @@ export class OpenChessDB extends Dexie {
   kv!: EntityTable<KvRow, 'id'>
   clones!: EntityTable<CloneRow, 'id'>
   customEngines!: EntityTable<CustomEngineRow, 'id'>
+  customBots!: EntityTable<CustomBotRow, 'id'>
 
   constructor() {
     super('open-chess')
@@ -147,6 +169,8 @@ export class OpenChessDB extends Dexie {
     this.version(3).stores({ games: 'id, updatedAt, date, source, externalId, [source+botId]' })
     // Custom UCI engines are local-only: their executable source must never enter account sync.
     this.version(4).stores({ customEngines: 'id, createdAt, updatedAt' })
+    // User-created Elo opponents are local-only, separate from Chess.com/Lichess player clones.
+    this.version(5).stores({ customBots: 'id, createdAt, updatedAt' })
   }
 }
 

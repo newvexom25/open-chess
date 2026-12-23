@@ -16,6 +16,10 @@ import {
 } from '@phosphor-icons/react'
 import { EmptyState, LinkRow, PageHeader, Panel, RowChevron, SectionTitle, Skeleton, SkeletonText, TimeAgo, toast, timeAgo } from '../../ui/kit'
 import { db, kvGet } from '../../db/db'
+import { Engine, sharedEngine } from '../../engine/engine'
+import { customEngineWorker } from '../../engine/customEngines'
+import { chesscomArchives, chesscomMonth, importRemote } from '../import/sources'
+import { analyzeGame, chessAnalyst, parseGame } from '../review/analyze'
 import { botGameDays } from '../../db/games'
 import { getPuzzleRating } from '../puzzles/puzzlesData'
 import { BOTS, botName, resolveBot, type Bot } from '../play/bots'
@@ -32,12 +36,13 @@ import { saveTextFile } from '../../ui/files'
 import { fmtDecimal, localDay } from '../../i18n/format'
 import { PieceIcon } from '../../board/PieceIcon'
 import { addOutcome, emptyWdl, gameOutcome, gameSpeed, outcomeScore, SPEEDS, userAccuracy, wdlGames, type Wdl } from './gameFilter'
+import { QUALITIES, type Quality } from '../../chess/quality'
 
 /** The one sign for "no figure yet", everywhere on the page. */
 const NONE = '–'
 
 /** A row of "Against bots": a built-in bot, a clone, or every league rival together. */
-type VsRow = Wdl & { key: string; kind: 'bot' | 'clone' | 'league'; bot?: Bot; name: string; rank: number }
+type VsRow = Wdl & { key: string; kind: 'bot' | 'clone' | 'custom' | 'league'; bot?: Bot; name: string; rank: number }
 
 /** Locale-aware integers and percentages (ratings are written without a thousands separator). */
 function useNumbers(lang: string) {
@@ -51,6 +56,21 @@ function useNumbers(lang: string) {
 export default function Profile() {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
+  const profileName = useSettings((s) => s.profileName)
+  const chessComUsername = useSettings((s) => s.chessComUsername)
+  const chessComCheckIntervalHours = useSettings((s) => s.chessComCheckIntervalHours)
+  const reviewDepth = useSettings((s) => s.reviewDepth)
+  const reviewEngineId = useSettings((s) => s.reviewEngineId)
+  const setSettings = useSettings((s) => s.set)
+  const [onlineRatings, setOnlineRatings] = useState<{ rapid?: number; blitz?: number; bullet?: number } | null>(null)
+  const [onlineStatus, setOnlineStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [gameTask, setGameTask] = useState<{ kind: 'import' | 'analysis'; done: number; total: number; current?: string } | null>(null)
+  const [gameTaskError, setGameTaskError] = useState<string | null>(null)
+  const taskCancelled = useRef(false)
+  const importController = useRef<AbortController | null>(null)
+  const activeAnalysis = useRef<{ cancelled: boolean } | null>(null)
+  const activeReviewEngine = useRef<Engine | null>(null)
+  const activeReviewCleanup = useRef<(() => void) | null>(null)
   const fmt = useNumbers(lang)
   const league = useLeague()
   const streak = useLiveQuery(async () => goalProgress(await db.puzzleAttempts.toArray(), await botGameDays()).streak, [])
@@ -60,6 +80,10 @@ export default function Profile() {
     // distinct puzzles, as in the puzzles hub
     const solvedIds = new Set<string>()
     const history: { date: number; rating: number }[] = []
+    const chessComEvaluation: { date: number; rating: number }[] = []
+    const chessComRatingHistory: { date: number; rating: number }[] = []
+    let chessComUserMoves = 0
+    const chessComQualityCounts = Object.fromEntries(QUALITIES.map((quality) => [quality, 0])) as Record<Quality, number>
     const attemptsDone = db.puzzleAttempts.orderBy('date').each((a) => {
       if (a.deleted) return
       if (a.solved) solvedIds.add(a.puzzleId)
@@ -78,6 +102,20 @@ export default function Profile() {
     const gamesDone = db.games.each((g) => {
       if (g.deleted) return
       const uc = g.userColor
+      if (g.source === 'chesscom' && uc && !g.variant) {
+        const playerRating = uc === 'w' ? g.whiteElo : g.blackElo
+        if (typeof playerRating === 'number' && Number.isFinite(playerRating)) chessComRatingHistory.push({ date: g.date, rating: playerRating })
+        if (g.review?.curve.length) {
+          const points = uc === 'w' ? g.review.curve : g.review.curve.map((value) => 100 - value)
+          chessComEvaluation.push({ date: g.date, rating: points.reduce((sum, value) => sum + value, 0) / points.length })
+        }
+        if (g.review?.moves.length) {
+          // Match clone statistics: count graded moves, excluding opening-book and forced moves.
+          const userMoves = g.review.moves.filter((move) => move.color === uc && move.quality !== 'book' && move.quality !== 'forced')
+          chessComUserMoves += userMoves.length
+          for (const move of userMoves) chessComQualityCounts[move.quality]++
+        }
+      }
       // imported games of other players have no side and are not the user's; two-player games on this device are
       if (uc || g.source === 'local') gamesPlayed++
       if (!uc) return
@@ -111,16 +149,18 @@ export default function Profile() {
       }
       byOpening.set(key, row)
     })
-    const [rating, rush, , , cloneRows] = await Promise.all([
+    const [rating, rush, , , cloneRows, customBotRows] = await Promise.all([
       getPuzzleRating(),
       kvGet<Record<string, number>>('rushBest', {}),
       attemptsDone,
       gamesDone,
       db.clones.toArray(),
+      db.customBots.toArray(),
     ])
     // every opponent with a botId, resolved as the game screen does: built-in bots in their usual order,
     // then clones, then the league's rivals in one row (each rival is met a few times at most)
     const clones = new Map(cloneRows.map((c) => [c.id, c]))
+    const customBots = new Map(customBotRows.map((bot) => [bot.id, bot]))
     const order = new Map(BOTS.map((b, i) => [b.id, i]))
     const rivals = emptyWdl()
     const vsBots: VsRow[] = []
@@ -132,6 +172,9 @@ export default function Profile() {
         rivals.l += r.l
       } else if (ref?.kind === 'builtin') {
         vsBots.push({ ...r, key: id, kind: 'bot', bot: ref.bot, name: ref.bot.name, rank: order.get(id) ?? BOTS.length })
+      } else if (ref?.kind === 'customBot') {
+        const bot = botFromRef(ref, undefined, '', undefined, customBots.get(ref.customBotId))
+        vsBots.push({ ...r, key: id, kind: 'custom', bot, name: bot?.name ?? botNames.get(id) ?? id, rank: BOTS.length })
       } else {
         const bot = botFromRef(ref, ref?.kind === 'clone' ? clones.get(ref.cloneId) : undefined)
         vsBots.push({ ...r, key: id, kind: 'clone', bot, name: bot?.name ?? botNames.get(id) ?? id, rank: BOTS.length })
@@ -152,6 +195,12 @@ export default function Profile() {
       // the Puzzle Streak record shares the rushBest row but isn't a Rush score
       rushBest: Math.max(0, ...Object.entries(rush).flatMap(([k, v]) => (k === 'streak' ? [] : [v]))),
       history,
+      chessComEvaluation: chessComEvaluation.sort((a, b) => a.date - b.date),
+      chessComRatingHistory: chessComRatingHistory.sort((a, b) => a.date - b.date),
+      chessComUserMoves,
+      chessComQualityCounts,
+      chessComBlunders: chessComQualityCounts.blunder,
+      chessComBlundersPer100: chessComUserMoves ? (chessComQualityCounts.blunder / chessComUserMoves) * 100 : null,
       vsBots,
       openings,
       results,
@@ -173,13 +222,289 @@ export default function Profile() {
   const leagueSub = league === null ? t('profile.leagueNone') : league && isProvisional(league.rating) ? t('league.provisional') : undefined
   const hasResults = !!data && wdlGames(data.results.all) > 0
 
+  async function importAllChessComGames() {
+    const username = chessComUsername.trim()
+    if (!username || gameTask) return
+    const controller = new AbortController()
+    importController.current = controller
+    taskCancelled.current = false
+    setGameTaskError(null)
+    setGameTask({ kind: 'import', done: 0, total: 50 })
+    try {
+      const archives = await chesscomArchives(username, controller.signal)
+      let imported = 0
+      let processed = 0
+      // Archives are newest-first and each month is newest-first. Stop after the 50 newest
+      // eligible standard games, rather than mistaking the number of monthly archive URLs for games.
+      for (let i = 0; i < archives.length && processed < 50; i++) {
+        if (taskCancelled.current) break
+        const monthGames = await chesscomMonth(archives[i], controller.signal)
+        for (const remote of monthGames) {
+          if (taskCancelled.current || processed >= 50) break
+          const existing = await db.games.where('externalId').equals(remote.externalId).filter((row) => !row.deleted).first()
+          await importRemote(remote, username)
+          if (!existing) imported++
+          processed++
+          setGameTask({ kind: 'import', done: processed, total: 50, current: archives[i].slice(-7) })
+        }
+      }
+      if (!taskCancelled.current) toast('Imported ' + imported + ' new games from ' + processed + ' recent Chess.com games.', 'success')
+    } catch (error) {
+      if (!taskCancelled.current) {
+        const message = error instanceof Error ? error.message : 'Chess.com games could not be imported.'
+        setGameTaskError(message.includes('429') ? 'Chess.com asked the app to slow down. Try again later.' : message)
+      }
+    } finally {
+      importController.current = null
+      setGameTask(null)
+    }
+  }
+
+  async function analyzeChessComGames() {
+    if (gameTask) return
+    taskCancelled.current = false
+    setGameTaskError(null)
+    const signal = { cancelled: false }
+    activeAnalysis.current = signal
+    let engine: Engine | null = null
+    let effectiveEngineId: string | null = null
+    try {
+      const selected = reviewEngineId ? await db.customEngines.get(reviewEngineId) : undefined
+      if (selected) {
+        const worker = customEngineWorker(selected.source, selected.protocol ?? 'uci', selected.wasm)
+        engine = new Engine(worker.url, selected.name, true)
+        effectiveEngineId = selected.id
+        activeReviewCleanup.current = () => { engine?.destroy(); worker.revoke() }
+      } else {
+        engine = sharedEngine()
+        activeReviewCleanup.current = null
+      }
+      activeReviewEngine.current = engine
+      const all = await db.games.where('source').equals('chesscom').filter((game) => !game.deleted && !game.variant && !!game.userColor).toArray()
+      const sample = all.sort((a, b) => b.date - a.date)
+      const pending = sample.filter((game) => !(game.review && game.review.depth === reviewDepth && game.review.engineId === effectiveEngineId))
+      setGameTask({ kind: 'analysis', done: 0, total: pending.length })
+      let failed = 0
+      for (let i = 0; i < pending.length; i++) {
+        if (taskCancelled.current) break
+        const game = pending[i]
+        setGameTask({ kind: 'analysis', done: i, total: pending.length, current: game.white + ' — ' + game.black })
+        try {
+          const parsed = parseGame(game.pgn)
+          const analyst = await chessAnalyst(parsed, reviewDepth, engine!, effectiveEngineId)
+          await analyzeGame(game, parsed, reviewDepth, analyst, () => undefined, signal, effectiveEngineId)
+        } catch {
+          // A malformed or unsupported PGN should not prevent later games from being reviewed.
+          failed++
+        }
+        if (taskCancelled.current) break
+        setGameTask({ kind: 'analysis', done: i + 1, total: pending.length })
+      }
+      if (!taskCancelled.current) {
+        toast('Finished analysing ' + (pending.length - failed) + ' of ' + pending.length + ' Chess.com games.', failed ? 'error' : 'success')
+        if (failed) setGameTaskError(failed + ' games could not be analysed. The remaining games were processed.')
+      }
+    } catch (error) {
+      if (!taskCancelled.current) setGameTaskError(error instanceof Error ? error.message : 'Game analysis failed.')
+    } finally {
+      engine?.stop()
+      activeReviewCleanup.current?.()
+      activeReviewCleanup.current = null
+      activeReviewEngine.current = null
+      activeAnalysis.current = null
+      setGameTask(null)
+    }
+  }
+
+  function cancelGameTask() {
+    taskCancelled.current = true
+    importController.current?.abort()
+    if (activeAnalysis.current) activeAnalysis.current.cancelled = true
+    activeReviewEngine.current?.stop()
+  }
+
+  useEffect(() => () => {
+    taskCancelled.current = true
+    importController.current?.abort()
+    if (activeAnalysis.current) {
+      activeAnalysis.current.cancelled = true
+      activeReviewEngine.current?.stop()
+    }
+  }, [])
+
+  useEffect(() => {
+    const username = chessComUsername.trim()
+    if (!username) {
+      setOnlineRatings(null)
+      setOnlineStatus('idle')
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let controller: AbortController | undefined
+    let stopped = false
+    const storageKey = `oc-chesscom-last-check:${username.toLocaleLowerCase()}`
+    const intervalMs = chessComCheckIntervalHours * 60 * 60 * 1000
+    const check = () => {
+      controller = new AbortController()
+      setOnlineStatus('loading')
+      fetch(`https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`, { signal: controller.signal })
+        .then((response) => {
+          if (!response.ok) throw new Error('Chess.com profile unavailable')
+          return response.json() as Promise<Record<string, { last?: { rating?: number } }>>
+        })
+        .then((stats) => {
+          if (stopped || controller?.signal.aborted) return
+          const rating = (key: string) => {
+            const value = stats[key]?.last?.rating
+            return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+          }
+          setOnlineRatings({ rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') })
+          setOnlineStatus('ready')
+        })
+        .catch(() => {
+          if (!stopped && !controller?.signal.aborted) setOnlineStatus('error')
+        })
+        .finally(() => {
+          if (!stopped) {
+            try {
+              localStorage.setItem(storageKey, String(Date.now()))
+            } catch {
+              // Storage may be disabled in a restricted WebView; the in-memory timer still works.
+            }
+            schedule(intervalMs)
+          }
+        })
+    }
+    let lastCheck = 0
+    try {
+      const saved = Number(localStorage.getItem(storageKey))
+      if (Number.isFinite(saved) && saved > 0) lastCheck = saved
+    } catch {
+      // Storage may be disabled in a restricted WebView; perform the first check immediately.
+    }
+    const schedule = (delayMs: number) => {
+      if (stopped) return
+      // setTimeout overflows above 2^31-1 ms; chunk month-long waits safely.
+      const chunk = Math.min(Math.max(0, delayMs), 2_000_000_000)
+      timer = setTimeout(() => {
+        if (delayMs > chunk) schedule(delayMs - chunk)
+        else check()
+      }, chunk)
+    }
+    const delay = Math.max(0, intervalMs - Math.max(0, Date.now() - lastCheck))
+    schedule(delay)
+    return () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+      controller?.abort()
+    }
+  }, [chessComUsername, chessComCheckIntervalHours])
+
   return (
     <div className="mx-auto max-w-4xl pb-8">
-      <PageHeader title={t('profile.title')} />
+      <PageHeader title={profileName.trim() || t('profile.title')} />
       <div className="grid gap-4 px-4 lg:px-6">
+        <Panel className="grid gap-3 p-4">
+          <SectionTitle>Player profile</SectionTitle>
+          <label className="grid gap-1 text-sm font-semibold text-fg-3">Name
+            <input className="field" maxLength={48} value={profileName} onChange={(e) => setSettings({ profileName: e.target.value.slice(0, 48) })} placeholder="Your name" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold text-fg-3">Chess.com username
+            <input className="field" maxLength={32} autoCapitalize="off" autoCorrect="off" spellCheck={false} value={chessComUsername} onChange={(e) => setSettings({ chessComUsername: e.target.value.trim().replace(/^@/, '') })} placeholder="username" />
+          </label>
+          {chessComUsername.trim() && <div className="rounded-lg bg-panel-2 p-3">
+            <p className="mb-2 text-sm font-bold">Chess.com online ratings</p>
+            {onlineStatus === 'loading' ? <p className="text-sm text-fg-3">Loading public profile…</p> : onlineStatus === 'error' ? <p className="text-sm text-fg-3">Could not load public stats. Check the username or connection.</p> : onlineStatus === 'ready' ? <div className="grid grid-cols-3 gap-2 text-center">
+              {(['rapid', 'blitz', 'bullet'] as const).map((mode) => <div key={mode}><p className="text-xs capitalize text-fg-3">{mode}</p><p className="tabular font-bold">{onlineRatings?.[mode] ?? '–'}</p></div>)}
+            </div> : null}
+            <a className="mt-2 inline-block text-xs text-fg-3 underline" href={`https://www.chess.com/member/${encodeURIComponent(chessComUsername.trim())}`} target="_blank" rel="noreferrer">Open public Chess.com profile</a>
+          </div>}
+          <p className="text-xs text-fg-3">Your name stays on this device. Only the public Chess.com username is used to request publicly available ratings.</p>
+        </Panel>
+        <Panel className="grid gap-3 p-4">
+          <SectionTitle>Chess.com game history</SectionTitle>
+          <p className="text-sm text-fg-3">Import the 50 newest eligible public Chess.com games, then analyse all imported games locally with OpenChess's Stockfish engine. Monthly archives are fetched sequentially.</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button className="btn btn-primary w-full" disabled={!chessComUsername.trim() || !!gameTask} onClick={() => void importAllChessComGames()}>
+              <DownloadSimple size={18} weight="bold" /> Import latest 50 games
+            </button>
+            <button className="btn w-full" disabled={!chessComUsername.trim() || !!gameTask || !data} onClick={() => void analyzeChessComGames()}>
+              <ArrowsClockwise size={18} weight="bold" /> Analyse all imported games
+            </button>
+          </div>
+          {gameTask && (
+            <div className="grid gap-2 rounded-lg bg-panel-2 p-3">
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+                <span>{gameTask.kind === 'import' ? 'Importing recent games' : 'Analysing games locally'}</span>
+                <span className="tabular">{gameTask.done}/{gameTask.total}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-raise">
+                <div className="h-full rounded-full bg-accent" style={{ width: (gameTask.total ? (gameTask.done / gameTask.total) * 100 : 0) + '%' }} />
+              </div>
+              {gameTask.current && <p className="truncate text-xs text-fg-3">{gameTask.current}</p>}
+              <button className="btn w-full" onClick={cancelGameTask}>Cancel</button>
+            </div>
+          )}
+          {gameTaskError && <p role="alert" className="text-sm text-danger">{gameTaskError}</p>}
+          {data && <p className="text-xs text-fg-3">{data.chessComEvaluation.length} imported games have a stored local evaluation. Analysis depth: {reviewDepth}.</p>}
+        </Panel>
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com rating progression</SectionTitle>
+          {!data ? (
+            <Skeleton className="h-40 rounded-ui" />
+          ) : data.chessComRatingHistory.length > 1 ? (
+            <RatingChart points={data.chessComRatingHistory} lang={lang} label="Chess.com rating" />
+          ) : (
+            <EmptyState className="p-0" text="Import public Chess.com games with player ratings to build this progression graph." />
+          )}
+          <p className="mt-2 text-xs text-fg-3">This chart follows the rating recorded on each imported game. The evaluation graph below remains available separately.</p>
+        </Panel>
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com evaluation history</SectionTitle>
+          {!data ? (
+            <Skeleton className="h-40 rounded-ui" />
+          ) : data.chessComEvaluation.length > 1 ? (
+            <>
+              <RatingChart points={data.chessComEvaluation} lang={lang} label="Average win chance" valueSuffix="%" />
+              <p className="mt-2 text-xs text-fg-3">Each point is one game's average Stockfish win-percentage estimate from your side's perspective, dated by the game end time. This is not Chess.com's internal review accuracy score.</p>
+            </>
+          ) : (
+            <EmptyState className="p-0" text="Import and analyse at least two public games to build this chart." />
+          )}
+        </Panel>
         <Panel className="grid grid-cols-2 divide-x divide-line overflow-hidden">
           <RatingBlock to="/puzzles" label={t('profile.puzzleRating')} value={data ? fmt.int(data.rating) : undefined} />
           <RatingBlock to="/league" label={t('profile.leagueRating')} value={leagueValue} sub={leagueSub} />
+        </Panel>
+
+        <Panel className="p-4">
+          <SectionTitle className="mb-3">Chess.com move quality</SectionTitle>
+          <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-4">
+            <Stat label="Blunders per 100 moves" value={data && (data.chessComBlundersPer100 !== null ? fmtDecimal(data.chessComBlundersPer100) : NONE)} sub={data && data.chessComUserMoves ? `Based on ${fmt.int(data.chessComUserMoves)} reviewed moves` : 'Analyse imported games to calculate this rate.'} />
+            <Stat label="Graded moves" value={data && fmt.int(data.chessComUserMoves)} />
+          </dl>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+            {([
+              ['Brilliant', 'brilliant'],
+              ['Great', 'great'],
+              ['Best', 'best'],
+              ['Excellent', 'excellent'],
+              ['Good', 'good'],
+              ['Tricky', 'tricky'],
+              ['Inaccuracy', 'inaccuracy'],
+              ['Mistake', 'mistake'],
+              ['Missed win', 'miss'],
+              ['Blunder', 'blunder'],
+            ] as const).map(([label, quality]) => (
+              <Stat
+                key={quality}
+                label={label}
+                value={data && fmt.int(data.chessComQualityCounts[quality])}
+                sub={data && data.chessComUserMoves ? `${fmtDecimal((data.chessComQualityCounts[quality] / data.chessComUserMoves) * 100)}% of graded moves` : undefined}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-fg-3">Counts use your reviewed moves only. Opening-book and forced moves are excluded, matching clone statistics.</p>
         </Panel>
 
         <Panel className="p-4">

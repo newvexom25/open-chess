@@ -9,6 +9,8 @@ function Glyph({ quality, size }: { quality: Quality; size: number }) {
   if (text) return <span className="leading-none tracking-tighter">{text}</span>
   const props = { size, weight: 'bold' as const }
   switch (quality) {
+    case 'tricky':
+      return <span className="leading-none tracking-tighter">!?</span>
     case 'best':
       return <Crown {...props} weight="fill" />
     case 'excellent':

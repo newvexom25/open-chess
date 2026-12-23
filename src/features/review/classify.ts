@@ -139,6 +139,25 @@ export function isSacrifice(fenBefore: string, uci: string): boolean {
   return netLoss >= 2 && (defenders.length === 0 || cheapest < value)
 }
 
+/** Detect a practical fork/check threat that the engine's top move does not create. This is a local
+ * approximation of Chess.com's rating-aware Tricky label; it deliberately only upgrades Good/Inaccuracy moves. */
+function hasPracticalThreat(fen: string, uci: string): boolean {
+  const c = new Chess(fen)
+  const mover = c.turn()
+  const move = playUci(c, uci)
+  if (!move) return false
+  if (c.isCheck()) return true
+  const targets: Square[] = []
+  const board = c.board()
+  board.forEach((rank, r) => rank.forEach((piece, file) => {
+    if (piece && piece.color !== mover && ['q', 'r', 'k'].includes(piece.type)) {
+      const square = (String.fromCharCode(97 + file) + (8 - r)) as Square
+      if (c.attackers(square, mover).length) targets.push(square)
+    }
+  }))
+  return targets.length >= 2
+}
+
 /** Letting go of a forced mate this short counts as a missed win. */
 const MISSED_MATE_MAX = 5
 
@@ -238,6 +257,13 @@ export function classifyMoves(
       else if (loss < 10) quality = 'inaccuracy'
       else if (loss < 20) quality = 'mistake'
       else quality = 'blunder'
+
+      // Chess.com introduced Tricky for practical threats that are hard to meet despite
+      // being Good/Inaccuracy by engine evaluation. The proprietary rating-frequency model
+      // is unavailable locally, so use a conservative tactical-threat approximation.
+      if ((quality === 'good' || quality === 'inaccuracy') && hasPracticalThreat(before.fen, uci) && (!best || !hasPracticalThreat(before.fen, best))) {
+        quality = 'tricky'
+      }
 
       const prev = i > 0 ? out[i - 1].quality : from?.prev
       const opponentErred = prev === 'mistake' || prev === 'blunder' || prev === 'miss'

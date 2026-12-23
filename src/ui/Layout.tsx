@@ -31,7 +31,7 @@ function useInstantThemeSwitch() {
       // two frames: the new colours are painted before transitions come back
       raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => root.classList.remove('theme-switching'))))
     })
-    obs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-contrast'] })
+    obs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-skin', 'data-contrast'] })
     return () => {
       obs.disconnect()
       cancelAnimationFrame(raf)
@@ -88,7 +88,7 @@ export function Layout() {
         </div>
       </nav>
 
-      <main ref={main} id="main" tabIndex={-1} className="app-main min-w-0 flex-1 overflow-y-auto">
+      <main ref={main} id="main" tabIndex={-1} className="app-main min-h-0 min-w-0 flex-1 overflow-y-auto">
         <ErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={<Fallback kind={skeletonFor(location.pathname)} />}>
             <Outlet />

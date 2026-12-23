@@ -4,7 +4,7 @@ import type { EntityTable } from 'dexie'
 import i18n from 'i18next'
 import { db, SYNC_TABLES, type SyncRow } from '../db/db'
 import { mergeRow } from './merge'
-import { readBackupClones, readBackupRows } from './backup'
+import { readBackupClones, readBackupRows, readBackupCustomBots, readBackupCustomEngines } from './backup'
 import { pushFrom } from './cursor'
 import { latestStamp, observeStamp, stamp } from '../db/stamp'
 import { serialRunner } from './runner'
@@ -275,40 +275,74 @@ function clearDeviceState() {
 }
 
 /** Full local backup as JSON (works without an account): live rows, clones and settings, without the Lichess token. */
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  return btoa(binary)
+}
+
+function base64ToBlob(value: string, type = 'application/wasm'): Blob {
+  const binary = atob(value)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  const buffer = new ArrayBuffer(bytes.length)
+  new Uint8Array(buffer).set(bytes)
+  return new Blob([buffer], { type })
+}
+
 export async function exportBackup(): Promise<string> {
   const out: Record<string, unknown[]> = {}
   for (const name of SYNC_TABLES) out[name] = await table(name).filter((r) => !r.deleted).toArray()
-  // clones are local only (never synced), so the backup is the only copy that travels
-  return JSON.stringify({ app: 'open-chess', version: 1, exportedAt: Date.now(), tables: out, clones: await db.clones.toArray(), settings: backupSettings() })
+  const engines = await db.customEngines.toArray()
+  const customEngines = await Promise.all(engines.map(async (engine) => ({
+    id: engine.id, name: engine.name, source: engine.source, protocol: engine.protocol,
+    avatarImage: engine.avatarImage, createdAt: engine.createdAt, updatedAt: engine.updatedAt,
+    wasmBase64: engine.wasm ? await blobToBase64(engine.wasm) : undefined,
+    wasmType: engine.wasm?.type,
+  })))
+  return JSON.stringify({
+    app: 'open-chess', version: 2, exportedAt: Date.now(), tables: out,
+    clones: await db.clones.toArray(), customBots: await db.customBots.toArray(),
+    customEngines, settings: backupSettings(),
+  })
 }
 
 /** Restores a backup in one transaction (a bad file changes nothing); newer local rows are kept. */
 export async function importBackup(json: string) {
-  const parsed = JSON.parse(json) as { app?: string; tables?: Record<string, unknown>; clones?: unknown; settings?: unknown }
+  const parsed = JSON.parse(json) as { app?: string; tables?: Record<string, unknown>; clones?: unknown; customBots?: unknown; customEngines?: unknown; settings?: unknown }
   if (parsed?.app !== 'open-chess' || typeof parsed.tables !== 'object' || !parsed.tables) throw new Error('not an Open Chess backup')
   const rows = new Map<string, SyncRow[]>()
   for (const name of SYNC_TABLES) rows.set(name, readBackupRows(name, parsed.tables[name]))
   const clones = readBackupClones(parsed.clones)
-  await db.transaction('rw', [...SYNC_TABLES.map(table), db.clones], async () => {
-    // clones carry no updatedAt: a rebuilt (newer) local one wins over the backup's copy
+  const customBots = readBackupCustomBots(parsed.customBots)
+  const engineBackups = readBackupCustomEngines(parsed.customEngines)
+  const customEngines = engineBackups.map((engine) => ({
+    id: engine.id, name: engine.name, source: engine.source, protocol: engine.protocol,
+    avatarImage: engine.avatarImage, createdAt: engine.createdAt, updatedAt: engine.updatedAt,
+    wasm: engine.wasmBase64 ? base64ToBlob(engine.wasmBase64, engine.wasmType) : undefined,
+  }))
+  await db.transaction('rw', [...SYNC_TABLES.map(table), db.clones, db.customBots, db.customEngines], async () => {
     const localClones = await db.clones.bulkGet(clones.map((c) => c.id))
     await db.clones.bulkPut(clones.filter((c, i) => !localClones[i] || localClones[i]!.createdAt < c.createdAt))
+    const localBots = await db.customBots.bulkGet(customBots.map((b) => b.id))
+    await db.customBots.bulkPut(customBots.filter((b, i) => !localBots[i] || localBots[i]!.updatedAt < b.updatedAt))
+    const localEngines = await db.customEngines.bulkGet(customEngines.map((e) => e.id))
+    await db.customEngines.bulkPut(customEngines.filter((e, i) => !localEngines[i] || localEngines[i]!.updatedAt < e.updatedAt))
     for (const [name, list] of rows) {
       const local = await table(name).bulkGet(list.map((r) => r.id))
       const write = list.flatMap((row, i) => {
         const l = local[i]
         if (!l || l.updatedAt < row.updatedAt) return [row]
-        // deleted here after the backup was made: restoring means bringing it back, so it must beat the tombstone
         if (l.deleted && !row.deleted) return [{ ...row, updatedAt: stamp() }]
         return []
       })
       await table(name).bulkPut(write)
     }
   })
-  // older backups have no settings; the token, if any, never came from a file
   const settings = useSettings.getState()
   settings.set(settingsPatch(parsed.settings, settings))
-  // restored rows keep their old updatedAt, which can be below the push cursor: push everything once
   runner.invalidate()
   localStorage.removeItem(PUSH_KEY)
   void syncNow()

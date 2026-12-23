@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { START_FEN, gameResultText, isUciMove, parseUci } from './util'
-import { play, playMoveSound, sanSound } from './sounds'
+import { playMoveSound } from './sounds'
 import type { GameEnd, Side } from './types'
 
 /** The recorded move after `ply` when it is exactly from→to(+promotion), so a branch can just step forward. */
@@ -233,7 +233,7 @@ export function useRulesGame<G extends GameRules, X = undefined>(options: { init
     (uci: string, sound = true) => {
       const g = live.current
       if (!g || !g.push(uci)) return false
-      if (sound) play(sanSound(g.sans[g.sans.length - 1]))
+      if (sound) playMoveSound({ san: g.sans[g.sans.length - 1] })
       sync(g, true)
       return true
     },

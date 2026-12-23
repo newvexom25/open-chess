@@ -8,11 +8,11 @@ export type PieceSet = (typeof PIECE_SETS)[number]
 export const SOUND_SETS = ['wood', 'sfx', 'piano', 'nes', 'futuristic'] as const
 export type SoundSet = (typeof SOUND_SETS)[number]
 
-export const LANGS = ['es', 'en', 'fr', 'it', 'zh', 'ja', 'pl', 'tr'] as const
+export const LANGS = ['en'] as const
 export type Lang = (typeof LANGS)[number]
 
 /** Native name of each language, for the picker. */
-export const LANG_NAMES: Record<Lang, string> = { es: 'Español', en: 'English', fr: 'Français', it: 'Italiano', zh: '中文', ja: '日本語', pl: 'Polski', tr: 'Türkçe' }
+export const LANG_NAMES: Record<Lang, string> = { en: 'English' }
 
 /** The first browser language the app speaks; English for everyone else. */
 export function detectLang(prefs: readonly string[] = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])): Lang {
@@ -23,8 +23,9 @@ export function detectLang(prefs: readonly string[] = typeof navigator === 'unde
   return 'en'
 }
 
-/** 'system' follows the device's light/dark preference. */
-export type ThemeChoice = 'system' | 'dark' | 'light'
+/** App-wide visual palette, independent of the selected chessboard colours. */
+export const APP_SKINS = ['classic', 'premium', 'premium-blue', 'light'] as const
+export type AppSkin = (typeof APP_SKINS)[number]
 
 /** The board colours; each one's squares are set in styles.css under [data-board]. */
 export const BOARD_THEMES = ['green', 'brown', 'blue', 'gray', 'purple'] as const
@@ -41,12 +42,24 @@ export interface AssistSettings {
 
 export interface Settings {
   lang: Lang
-  theme: ThemeChoice
+  skin: AppSkin
   board: BoardTheme
   pieces: PieceSet
   sound: boolean
+  /** Board and game sound volume, from 0 to 100 percent. */
+  soundVolume: number
+  /** Haptic strength for board interactions on supported devices. */
+  hapticIntensity: 'light' | 'medium' | 'strong'
   /** Speak move-review explanations automatically. */
   coachVoice: boolean
+  /** Chotu TTS voice index (0-7) used by Android coach narration. */
+  coachVoiceId: number
+  /** Playback/generation speed for coach narration; 1 is the model's normal rate. */
+  coachSpeed: number
+  /** Pre-generate the next review narration while the current explanation is playing. */
+  coachPreload: boolean
+  /** Pre-generate every move's review narration after Stockfish analysis completes. */
+  coachPreloadAll: boolean
   soundSet: SoundSet
   coords: boolean
   showDests: boolean
@@ -65,6 +78,12 @@ export interface Settings {
   /** Allow a queue of multiple premoves. */
   multiplePremoves: boolean
   assist: AssistSettings
+  /** Optional display name shown in the player's profile. */
+  profileName: string
+  /** Public chess.com username used to fetch online rating progress. */
+  chessComUsername: string
+  /** Hours between refreshing public Chess.com ratings while the profile is open (1–720). */
+  chessComCheckIntervalHours: number
   /** optional personal token: the Lichess opening explorer requires one */
   lichessToken: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
@@ -74,21 +93,28 @@ export interface Settings {
 // while this module is still loading, and a table declared further down would not exist yet.
 const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   lang: LANGS,
-  theme: ['system', 'dark', 'light'] satisfies ThemeChoice[],
+  skin: APP_SKINS,
   board: BOARD_THEMES,
   pieces: PIECE_SETS,
   soundSet: SOUND_SETS,
+  hapticIntensity: ['light', 'medium', 'strong'],
 }
 
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
       lang: detectLang(),
-      theme: 'system',
+      skin: 'classic',
       board: 'green',
       pieces: 'staunty',
       sound: true,
+      soundVolume: 90,
+      hapticIntensity: 'medium',
       coachVoice: true,
+      coachVoiceId: 0,
+      coachSpeed: 1.15,
+      coachPreload: false,
+      coachPreloadAll: false,
       soundSet: 'wood',
       coords: true,
       showDests: true,
@@ -102,14 +128,20 @@ export const useSettings = create<Settings>()(
       premoveEnabled: true,
       multiplePremoves: true,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
+      profileName: '',
+      chessComUsername: '',
+      chessComCheckIntervalHours: 24,
       lichessToken: '',
       set: (patch) => set(patch),
     }),
     {
       name: 'oc-settings',
-      // v1 added the 'system' theme; older saves need no change, merge validates them all
-      version: 1,
-      migrate: (persisted) => persisted as Settings,
+      // v4 replaces the separate system/dark/light theme with one app-skin selector; v3 raised the old default coach speed.
+      version: 6,
+      migrate: (persisted) => {
+        const state = persisted as Partial<Settings> | undefined
+        return { ...state, coachSpeed: state?.coachSpeed === 1 ? 1.15 : state?.coachSpeed } as Settings
+      },
       merge: (persisted, current) => mergeSettings(persisted, current),
     },
   ),
@@ -133,6 +165,10 @@ export function settingsPatch(raw: unknown, current: Settings): Partial<BackupSe
     const key = k as keyof Settings
     const now = current[key]
     if (key === 'set' || key === 'lichessToken' || !(key in current) || (key === 'reviewEngineId' ? !(v === null || typeof v === 'string') : typeof v !== typeof now)) continue
+    if (key === 'soundVolume' && (!Number.isFinite(v) || (v as number) < 0 || (v as number) > 100)) continue
+    if (key === 'coachVoiceId' && (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 7)) continue
+    if (key === 'coachSpeed' && (!Number.isFinite(v) || (v as number) < 0.75 || (v as number) > 1.5)) continue
+    if (key === 'chessComCheckIntervalHours' && (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 720)) continue
     if (CHOICES[key] && !CHOICES[key].includes(v as string)) continue
     if (typeof now === 'object' && now) {
       // nested flags (assist): only known keys of the same type; typeof null is 'object' too
@@ -153,19 +189,29 @@ export function mergeSettings(persisted: unknown, current: Settings): Settings {
   return { ...current, ...settingsPatch(persisted, current), ...(typeof token === 'string' ? { lichessToken: token } : {}) }
 }
 
-const lightQuery = () => (typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: light)'))
-
-function subscribeScheme(cb: () => void) {
-  const q = lightQuery()
-  q?.addEventListener('change', cb)
-  return () => q?.removeEventListener('change', cb)
+/** App skin determines the complete app palette; there is no separate system/dark/light theme. */
+export function themeForSkin(skin: AppSkin): 'dark' | 'light' {
+  return skin === 'light' ? 'light' : 'dark'
 }
 
-/** The theme actually shown: 'system' resolves to the device preference and follows it live. */
-export function useResolvedTheme(): 'dark' | 'light' {
-  const choice = useSettings((s) => s.theme)
-  const systemLight = useSyncExternalStore(subscribeScheme, () => !!lightQuery()?.matches, () => false)
-  return choice === 'system' ? (systemLight ? 'light' : 'dark') : choice
+/** Puts the stored settings on <html> before the first render. */
+export function applyInitialDocumentSettings() {
+  const s = useSettings.getState()
+  applyDocumentSettings({ ...s, theme: themeForSkin(s.skin) })
+}
+
+export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast' | 'skin'> & { theme: 'dark' | 'light' }) {
+  const root = document.documentElement
+  root.dataset.theme = s.theme
+  root.dataset.skin = s.skin
+  root.dataset.contrast = s.highContrast ? 'high' : 'normal'
+  root.dataset.board = s.board
+  root.dataset.pieces = s.pieces
+  root.lang = s.lang
+  // browser chrome follows the rail colour of the selected app skin
+  const meta = document.querySelector('meta[name="theme-color"]')
+  const rail = meta && getComputedStyle(root).getPropertyValue('--bg-rail').trim()
+  if (rail) meta.setAttribute('content', rail)
 }
 
 const reducedMotionQuery = () => (typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)'))
@@ -182,23 +228,4 @@ function subscribeMotion(cb: () => void) {
 /** The device's reduced-motion preference, followed live (it can change with a game open). */
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false)
-}
-
-/** Puts the stored settings on <html> before the first render, so a light theme never flashes dark. */
-export function applyInitialDocumentSettings() {
-  const s = useSettings.getState()
-  applyDocumentSettings({ ...s, theme: s.theme === 'system' ? (lightQuery()?.matches ? 'light' : 'dark') : s.theme })
-}
-
-export function applyDocumentSettings(s: Pick<Settings, 'board' | 'lang' | 'pieces' | 'highContrast'> & { theme: 'dark' | 'light' }) {
-  const root = document.documentElement
-  root.dataset.theme = s.theme
-  root.dataset.contrast = s.highContrast ? 'high' : 'normal'
-  root.dataset.board = s.board
-  root.dataset.pieces = s.pieces
-  root.lang = s.lang
-  // browser chrome (address bar, PWA title bar) follows the rail colour of the theme, read from styles.css
-  const meta = document.querySelector('meta[name="theme-color"]')
-  const rail = meta && getComputedStyle(root).getPropertyValue('--bg-rail').trim()
-  if (rail) meta.setAttribute('content', rail)
 }

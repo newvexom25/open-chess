@@ -17,3 +17,6 @@ playwright-report
 *.tsbuildinfo
 dev-dist
 todo.md
+
+# Downloaded Sherpa Kitten Nano model assets (prepared by npm run android)
+/android/app/src/main/assets/kitten-nano-en-v0_1-fp16/

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchGames } from './build'
+import { engineReviewTarget, fetchGames } from './build'
 
 const NOW = 1_700_000_000_000
 
@@ -46,5 +46,15 @@ describe('fetchGames from Lichess', () => {
     )
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(games).toHaveLength(0)
+  })
+})
+
+
+describe('clone engine review sample', () => {
+  it('reviews every available game below fifty and caps larger samples at fifty', () => {
+    expect(engineReviewTarget(0)).toBe(0)
+    expect(engineReviewTarget(7)).toBe(7)
+    expect(engineReviewTarget(50)).toBe(50)
+    expect(engineReviewTarget(150)).toBe(50)
   })
 })

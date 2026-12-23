@@ -1,29 +1,29 @@
 import { useMemo, type ReactNode } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../../db/db'
 import { useTranslation } from 'react-i18next'
-import { Shuffle } from '@phosphor-icons/react'
+import { Shuffle, Plus } from '@phosphor-icons/react'
+import { Link } from 'react-router-dom'
 import { PieceIcon } from '../../board/PieceIcon'
 import { Segmented } from '../../ui/kit'
 import { useSettings } from '../../settings'
 import { botName, type Bot } from './bots'
 import { BotAvatar } from './BotAvatar'
 import { STANDARD_BOTS, STANDARD_GROUPS } from './standardBots'
-import { botFromRef } from './botRef'
 
 /** The look of a bot button: ringed when it is the picked one, tinted on hover otherwise. */
 export const pickedClass = (picked: boolean) => (picked ? 'bg-raise-2 ring-2 ring-accent' : 'hover:bg-raise')
 
 /** The bots by group, each with its portrait and rating: where a game picks its opponent. */
-export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot: Bot) => void }) {
+export function BotGrid({ selected, onSelect, customBots, createdBots = [] }: { selected: Bot; onSelect: (bot: Bot) => void; customBots: Bot[]; createdBots?: Bot[] }) {
   const { t } = useTranslation()
   const lang = useSettings((s) => s.lang)
-  const customRows = useLiveQuery(() => db.customEngines.toArray(), [])
-  const customBots = useMemo(() => (customRows ?? []).map((row) => botFromRef({ kind: 'customEngine', engineId: row.id }, undefined, '', row)).filter((bot): bot is Bot => !!bot), [customRows])
   const allBots = useMemo(() => [...STANDARD_BOTS, ...customBots], [customBots])
   return (
-    // groups of three sit two to a row, so the whole list fits a desktop panel without scrolling
+    // custom bots use the same three-column grid as the built-in opponents
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4">
+      <div className="col-span-2 grid grid-cols-2 gap-2">
+        <Link to="/bots/create" className="btn btn-primary min-w-0"><Plus size={18} weight="bold" /> Create your bot</Link>
+        <Link to="/clones" className="btn min-w-0"><Plus size={18} weight="bold" /> Clone a player</Link>
+      </div>
       {STANDARD_GROUPS.map((g) => (
         <div key={g} className="min-w-0">
           <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">{t(`bots.group.${g}`)}</h2>
@@ -45,6 +45,26 @@ export function BotGrid({ selected, onSelect }: { selected: Bot; onSelect: (bot:
           </div>
         </div>
       ))}
+      {createdBots.length > 0 && (
+        <section className="col-span-2 min-w-0">
+          <h2 className="mb-1 px-1 text-sm font-bold text-fg-3">Your bots</h2>
+          <div className="flex flex-wrap justify-center gap-1">
+            {createdBots.map((b) => (
+              <button
+                key={b.id}
+                onClick={() => onSelect(b)}
+                className={`flex w-[32%] min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-transform duration-150 active:scale-[0.97] ${pickedClass(b.id === selected.id)}`}
+                aria-pressed={b.id === selected.id}
+              >
+                <BotAvatar bot={b} size={40} />
+                <span className="w-full truncate text-center text-xs font-semibold">{b.name}</span>
+                <span className="tabular -mt-1 text-xs text-fg-3">{b.elo}</span>
+              </button>
+            ))}
+          </div>
+          <Link to="/bots/create" className="btn mt-2 w-full">Manage your bots</Link>
+        </section>
+      )}
     </div>
   )
 }

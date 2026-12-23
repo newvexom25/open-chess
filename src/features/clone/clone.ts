@@ -217,20 +217,22 @@ export async function cloneMove(
   history?: GameHistory,
   clock?: BotClock,
   rnd = Math.random,
+  thinkingTime?: number,
 ): Promise<string | null> {
   if (!new Chess(fen).moves().length) return null
   const ply = history?.moves.length ?? 0
+  const requestedTime = Number.isFinite(thinkingTime) ? Math.max(100, Math.min(30000, thinkingTime!)) : undefined
   if (history?.startFen === START_FEN || !history) {
     const own = bookPick(clone.book, fen, rnd)
     if (own) return own
   }
   const band = errorFor(clone.errors, phaseOf(fen, ply + 1), rnd)
   if (band) {
-    const { moves } = await rankMoves(engine, fen, { history, depth: 10, movetime: budgetMs(800, clock) })
+    const { moves } = await rankMoves(engine, fen, { history, depth: 10, movetime: requestedTime ?? budgetMs(800, clock) })
     const pick = pickError(moves, band)
     if (pick) return pick.uci
   }
-  return playAtElo(engine, fen, clone.elo, history, clock)
+  return playAtElo(engine, fen, clone.elo, history, clock, 'balanced', requestedTime)
 }
 
 /** Share of the player's moves, all phases together, that were errors of each kind. */
@@ -275,11 +277,12 @@ export function cloneBot(clone: CloneRow, bio: string): Bot {
   return {
     id: `clone-${clone.id}`,
     name: clone.name,
-    elo: clone.elo,
+    elo: clone.customElo ?? clone.elo,
     group: 'clone',
     hue: cloneHue(clone.username),
     style: 'calm',
     bio: { es: bio, en: bio },
+    avatarImage: clone.avatarImage,
     clone,
   }
 }

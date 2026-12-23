@@ -52,7 +52,7 @@ function csp(): Plugin {
     apply: 'build',
     transformIndexHtml(html) {
       const supabase = process.env.VITE_SUPABASE_URL ? new URL(process.env.VITE_SUPABASE_URL).origin : ''
-      const connect = ["'self'", 'https://lichess.org', 'https://explorer.lichess.ovh', 'https://tablebase.lichess.ovh', 'https://api.chess.com', supabase, supabase.replace('https://', 'wss://')]
+      const connect = ["'self'", 'blob:', 'https://lichess.org', 'https://explorer.lichess.ovh', 'https://tablebase.lichess.ovh', 'https://api.chess.com', supabase, supabase.replace('https://', 'wss://')]
       const policy = [
         "default-src 'self'",
         // Stockfish is WebAssembly
