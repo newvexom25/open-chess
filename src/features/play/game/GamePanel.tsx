@@ -155,13 +155,18 @@ export function BotCard({ bot, mood, children, aside }: { bot?: Bot; mood: Mood;
 }
 
 /** The bot's name and rating; a rating that moves during the game (`dynamic`) fades in on each change. */
-export function BotTitle({ name, elo, dynamic = false }: { name: string; elo: number; dynamic?: boolean }) {
+export function BotTitle({ name, elo, dynamic = false }: { name: string; elo?: number; dynamic?: boolean }) {
   return (
     <div className="font-bold">
-      {name}{' '}
-      <span key={elo} className={cx('tabular font-normal text-fg-3', dynamic && 'enter inline-block')}>
-        {elo}
-      </span>
+      {name}
+      {elo !== undefined && (
+        <>
+          {' '}
+          <span key={elo} className={cx('tabular font-normal text-fg-3', dynamic && 'enter inline-block')}>
+            {elo}
+          </span>
+        </>
+      )}
     </div>
   )
 }
