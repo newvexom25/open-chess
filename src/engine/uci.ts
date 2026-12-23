@@ -28,11 +28,11 @@ class NativeEngineWorker implements WorkerTransport {
   constructor(private readonly id: string, name: string) {
     this.ready = (async () => {
       this.listener = await NativeEngine.addListener('line', (event) => {
-        if (event.id !== this.id || this.closed) return
+        if (event.id !== this.sessionId || this.closed) return
         if (event.line !== undefined) this.onmessage?.({ data: event.line } as MessageEvent)
         if (event.exit && !this.closed) this.onerror?.({ message: `${name} process exited unexpectedly`, preventDefault() {} } as ErrorEvent)
       })
-      await NativeEngine.start({ id: this.id })
+      await NativeEngine.start({ id: this.sessionId, engineId: this.id })
     })().catch((cause: unknown) => {
       if (this.closed) return
       const message = cause instanceof Error ? cause.message : String(cause)
@@ -42,7 +42,7 @@ class NativeEngineWorker implements WorkerTransport {
 
   postMessage(message: unknown) {
     if (this.closed) throw new Error('Native engine has stopped')
-    void this.ready.then(() => NativeEngine.send({ id: this.id, command: String(message) })).catch((cause: unknown) => {
+    void this.ready.then(() => NativeEngine.send({ id: this.sessionId, command: String(message) })).catch((cause: unknown) => {
       if (this.closed) return
       const message = cause instanceof Error ? cause.message : String(cause)
       this.onerror?.({ message, preventDefault() {} } as ErrorEvent)
@@ -52,7 +52,7 @@ class NativeEngineWorker implements WorkerTransport {
   terminate() {
     if (this.closed) return
     this.closed = true
-    void NativeEngine.stop({ id: this.id }).catch(() => undefined)
+    void NativeEngine.stop({ id: this.sessionId }).catch(() => undefined)
     void this.listener?.remove()
   }
 }
