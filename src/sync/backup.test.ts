@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readBackupClones, readBackupCustomEngines, readBackupRows } from './backup'
+import { readBackupClones, readBackupCustomEngines, readBackupDeviceState, readBackupRows } from './backup'
 
 const clone = { id: 'c1', name: 'ana', source: 'lichess', username: 'ana', period: 'year', createdAt: 5, games: 10, elo: 1500, book: {} }
 
@@ -85,5 +85,21 @@ describe('readBackupCustomEngines', () => {
     expect(() => readBackupCustomEngines({})).toThrow('bad custom engines')
     expect(() => readBackupCustomEngines([{ ...engine, source: 'not a UCI worker' }])).toThrow('bad row in custom engines')
     expect(() => readBackupCustomEngines([{ ...engine, updatedAt: Number.NaN }])).toThrow('bad row in custom engines')
+  })
+})
+
+describe('readBackupDeviceState', () => {
+  it('accepts app-owned progress keys and old backups without device state', () => {
+    expect(readBackupDeviceState({ 'oc-analysis': '{}', 'oc-live-bot': '{"fen":"start"}', 'oc-user-chesscom': 'player' })).toEqual({
+      'oc-analysis': '{}',
+      'oc-live-bot': '{"fen":"start"}',
+      'oc-user-chesscom': 'player',
+    })
+    expect(readBackupDeviceState(undefined)).toEqual({})
+  })
+
+  it('rejects credentials, unknown keys and malformed values', () => {
+    expect(() => readBackupDeviceState({ 'oc-token': 'secret' })).toThrow('bad device state key')
+    expect(() => readBackupDeviceState({ 'oc-live-game': 4 })).toThrow('bad device state value')
   })
 })
