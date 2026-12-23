@@ -6,7 +6,7 @@ import { ArrowRight, Brain } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
 import { EmptyState, Panel } from '../../ui/kit'
-import { answerQuality, cardCount, dueCards, grade, nextInSession, previousMove } from './repertoire'
+import { answerQuality, cardCount, dueCards, grade, lineMoves, nextInSession, previousMove } from './repertoire'
 import type { RepertoireRow } from '../../db/db'
 import { START_FEN } from '../../chess/util'
 import { uciArrow } from '../../board/shapes'
@@ -46,7 +46,8 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
 
   const load = useCallback(async () => {
     const due = await dueCards(side)
-    const q = requestedLine ? due.filter((row) => row.line === requestedLine) : due
+    const targets = requestedLine ? lineMoves(requestedLine, side) : null
+    const q = targets ? due.filter((row) => targets.get(row.epd)?.uci === row.uci) : due
     setTotal(requestedLine ? q.length : q.length ? q.length : await cardCount(side))
     missed.current = []
     reasking.current = false
