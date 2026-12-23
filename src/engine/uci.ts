@@ -24,6 +24,7 @@ class NativeEngineWorker implements WorkerTransport {
   private closed = false
   private listener?: { remove: () => Promise<void> }
   private ready: Promise<void>
+  private readonly sessionId = crypto.randomUUID()
 
   constructor(private readonly id: string, name: string) {
     this.ready = (async () => {
