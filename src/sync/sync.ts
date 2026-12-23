@@ -4,7 +4,7 @@ import type { EntityTable } from 'dexie'
 import i18n from 'i18next'
 import { db, SYNC_TABLES, type SyncRow } from '../db/db'
 import { mergeRow } from './merge'
-import { readBackupClones, readBackupRows } from './backup'
+import { readBackupClones, readBackupCustomEngines, readBackupRows } from './backup'
 import { pushFrom } from './cursor'
 import { latestStamp, observeStamp, stamp } from '../db/stamp'
 import { serialRunner } from './runner'
@@ -279,20 +279,23 @@ export async function exportBackup(): Promise<string> {
   const out: Record<string, unknown[]> = {}
   for (const name of SYNC_TABLES) out[name] = await table(name).filter((r) => !r.deleted).toArray()
   // clones are local only (never synced), so the backup is the only copy that travels
-  return JSON.stringify({ app: 'open-chess', version: 1, exportedAt: Date.now(), tables: out, clones: await db.clones.toArray(), settings: backupSettings() })
+  return JSON.stringify({ app: 'open-chess', version: 2, exportedAt: Date.now(), tables: out, clones: await db.clones.toArray(), customEngines: await db.customEngines.toArray(), settings: backupSettings() })
 }
 
 /** Restores a backup in one transaction (a bad file changes nothing); newer local rows are kept. */
 export async function importBackup(json: string) {
-  const parsed = JSON.parse(json) as { app?: string; tables?: Record<string, unknown>; clones?: unknown; settings?: unknown }
+  const parsed = JSON.parse(json) as { app?: string; tables?: Record<string, unknown>; clones?: unknown; customEngines?: unknown; settings?: unknown }
   if (parsed?.app !== 'open-chess' || typeof parsed.tables !== 'object' || !parsed.tables) throw new Error('not an Open Chess backup')
   const rows = new Map<string, SyncRow[]>()
   for (const name of SYNC_TABLES) rows.set(name, readBackupRows(name, parsed.tables[name]))
   const clones = readBackupClones(parsed.clones)
-  await db.transaction('rw', [...SYNC_TABLES.map(table), db.clones], async () => {
+  const customEngines = readBackupCustomEngines(parsed.customEngines)
+  await db.transaction('rw', [...SYNC_TABLES.map(table), db.clones, db.customEngines], async () => {
     // clones carry no updatedAt: a rebuilt (newer) local one wins over the backup's copy
     const localClones = await db.clones.bulkGet(clones.map((c) => c.id))
     await db.clones.bulkPut(clones.filter((c, i) => !localClones[i] || localClones[i]!.createdAt < c.createdAt))
+    const localEngines = await db.customEngines.bulkGet(customEngines.map((engine) => engine.id))
+    await db.customEngines.bulkPut(customEngines.filter((engine, i) => !localEngines[i] || localEngines[i]!.updatedAt < engine.updatedAt))
     for (const [name, list] of rows) {
       const local = await table(name).bulkGet(list.map((r) => r.id))
       const write = list.flatMap((row, i) => {
