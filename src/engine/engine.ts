@@ -80,16 +80,16 @@ export class Engine {
   /** made on the first position Stockfish does not take */
   private crowded: CrowdedEngine | null = null
 
-  constructor(workerUrl = ENGINE_URL, name = 'Stockfish', private readonly custom = false) {
-    this.uci = new UciWorker(workerUrl, name)
+  constructor(workerUrl = ENGINE_URL, name = 'Stockfish', private readonly custom = false, runtime: EngineRuntimeOptions = {}) {
+    this.uci = new UciWorker(workerUrl, name, undefined, runtime.onLog)
     this.ready = (async () => {
       this.send('uci')
       await this.uci.waitFor((l) => l === 'uciok', 10_000, `${name} did not respond to the UCI handshake`)
-      // phones with little memory get a smaller hash (several engines can be alive at once)
-      if (!this.custom) {
-        const lowMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
-        this.send(`setoption name Hash value ${lowMemory ? 16 : 32}`)
-      }
+      // Keep mobile engine instances predictable: one thread per player and a configurable hash.
+      const threads = Math.max(1, Math.min(4, Math.floor(runtime.threads ?? 1)))
+      const hashMb = Math.max(16, Math.min(256, Math.floor(runtime.hashMb ?? 64)))
+      this.send(`setoption name Threads value ${threads}`)
+      this.send(`setoption name Hash value ${hashMb}`)
       await this.isReady()
     })()
     // callers see the failure through search(); this only keeps it from being reported as unhandled
