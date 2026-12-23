@@ -117,6 +117,9 @@ export default function EngineBattle() {
   const [running, setRunning] = useState(false)
   const [reviewing, setReviewing] = useState(false)
   const [thinkingTime, setThinkingTime] = useState('1000')
+  const [hashMb, setHashMb] = useState('64')
+  const [randomizeOpening, setRandomizeOpening] = useState(false)
+  const [uciLogs, setUciLogs] = useState<Record<string, string[]>>({})
   const [message, setMessage] = useState('Choose two opponents and start a match.')
   const [reviewProgress, setReviewProgress] = useState<{ done: number; total: number } | null>(null)
   const [review, setReview] = useState<BattleReview | null>(null)
@@ -164,12 +167,22 @@ export default function EngineBattle() {
     let finalMessage = 'Match finished.'
 
     try {
-      for (const choice of selected) {
+      for (let index = 0; index < selected.length; index++) {
+        const choice = selected[index]
+        const logKey = index === 0 ? 'white' : 'black'
+        const runtime = {
+          threads: 1,
+          hashMb: Number(hashMb),
+          onLog: (line: string) => setUciLogs((previous) => ({
+            ...previous,
+            [logKey]: [...(previous[logKey] ?? []), line].slice(-50),
+          })),
+        }
         if (choice.kind === 'custom' && choice.custom) {
           const worker = customEngineWorker(choice.custom.source, choice.custom.protocol ?? 'uci', choice.custom.wasm)
-          players.push({ engine: new Engine(worker.url, choice.custom.name, true), revoke: worker.revoke })
+          players.push({ engine: new Engine(worker.url, choice.custom.name, true, runtime), revoke: worker.revoke })
         } else {
-          players.push({ engine: new Engine() })
+          players.push({ engine: new Engine(undefined, choice.label, false, runtime) })
         }
       }
       engines.current = players
@@ -211,9 +224,15 @@ export default function EngineBattle() {
           const history = game.history({ verbose: true }).map((move) => move.from + move.to + (move.promotion ?? ''))
           const result = await engine.search(game.fen(), {
             movetime: thinkMs,
+            multipv: randomizeOpening && ply < 8 ? 3 : 1,
             history: { startFen: START_FEN, moves: history },
           })
-          uci = result.bestmove
+          const openingCandidates = randomizeOpening && ply < 8
+            ? [...new Set(result.lines.map((line) => line.pv[0]).filter((move): move is string => Boolean(move)))]
+            : []
+          uci = openingCandidates.length
+            ? openingCandidates[Math.floor(Math.random() * openingCandidates.length)]
+            : result.bestmove
         }
 
         while (!cancel.current && performance.now() - turnStarted < thinkMs) {
@@ -232,19 +251,7 @@ export default function EngineBattle() {
         setPositionHistory(fens.slice())
         setViewPly(ply)
         setLiveScore(undefined)
-        // Search the position with the engine that just moved while its opponent is thinking.
-        // This keeps the evaluation bar live without blocking the opponent's turn.
-        const evalPly = recorded.length
-        const history = { startFen: START_FEN, moves: recorded.map((move) => move.uci) }
-        void players[side].engine.search(game.fen(), {
-          movetime: Math.max(40, Math.min(120, Math.floor(thinkMs * 0.2))),
-          multipv: 1,
-          history,
-        }).then((result) => {
-          if (!cancel.current && recorded.length === evalPly && !result.stopped && result.lines[0]) {
-            setLiveScore(result.lines[0].score)
-          }
-        }).catch(() => {})
+        // No background evaluator runs during live play: the two players get the CPU.
       }
 
       if (cancel.current) finalMessage = 'Match stopped.'
@@ -295,7 +302,7 @@ export default function EngineBattle() {
     setMessage('Stopping the match…')
   }
 
-  const ratingLabel = (choice: PlayerChoice) => choice.kind === 'custom' ? 'UCI' : choice.elo ? String(choice.elo) : '—'
+  const ratingLabel = (choice: PlayerChoice) => choice.kind === 'custom' ? 'Unrated' : choice.elo ? String(choice.elo) : '—'
 
   return (
     <div className="mx-auto max-w-6xl pb-8">
@@ -311,6 +318,17 @@ export default function EngineBattle() {
           <div className={running ? 'pointer-events-none opacity-50' : ''}>
             <Picker label="Black" value={black} onChange={setBlack} options={choices.map((choice) => ({ value: choice.id, label: choice.label }))} />
           </div>
+          <div className={running ? 'pointer-events-none opacity-50' : ''}>
+            <Picker label="Hash per engine" value={hashMb} onChange={setHashMb} options={[
+              { value: '32', label: '32 MB' },
+              { value: '64', label: '64 MB (recommended)' },
+              { value: '128', label: '128 MB' },
+            ]} />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-fg-2">
+            <input type="checkbox" checked={randomizeOpening} onChange={(event) => setRandomizeOpening(event.target.checked)} />
+            Randomize opening choices (MultiPV, first 8 plies)
+          </label>
           <div className={running ? 'pointer-events-none opacity-50' : ''}>
             <Picker
               label="Thinking time per move"
@@ -332,6 +350,17 @@ export default function EngineBattle() {
           </button>
           {running && <button className="btn w-full" onClick={stop}><Stop size={18} weight="fill" /> Stop match</button>}
           <p role="status" className="rounded-lg bg-panel-2 p-3 text-sm text-fg-2">{message}</p>
+          <details className="rounded-lg bg-panel-2 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">UCI debug log · last 50 lines per engine</summary>
+            <div className="mt-3 grid gap-3">
+              {(['white', 'black'] as const).map((side) => (
+                <section key={side}>
+                  <h3 className="mb-1 text-xs font-bold uppercase text-fg-3">{side} · {side === 'white' ? whiteChoice.label : blackChoice.label}</h3>
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-black/30 p-2 text-[10px] leading-relaxed">{(uciLogs[side] ?? []).join('\n') || 'No UCI output yet.'}</pre>
+                </section>
+              ))}
+            </div>
+          </details>
         </Panel>
 
         <BoardLayout
