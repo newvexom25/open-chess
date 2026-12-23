@@ -92,7 +92,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
 
   // the move to play after a miss, as an arrow
   const shapes: DrawShape[] | undefined = useMemo(() => {
-    if (!card || result !== 'wrong' || flashing) return undefined
+    if (!card || result === 'right' || flashing) return undefined
     return [uciArrow(card.uci, 'green')]
   }, [card, result, flashing])
   const canMove = card && pz.status === 'playing'
@@ -148,7 +148,8 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
                 />
               )}
             </div>
-            {card && <p className="mt-3 truncate text-sm text-fg-3">{card.line}</p>}
+            {card && <p className="mt-3 truncate text-sm text-fg-3">{card.line}</p>
+              <p className="mt-1 font-mono text-xs text-fg-2">{card.uci.slice(0, 2)} → {card.uci.slice(2, 4)}{card.uci.length > 4 ? ` = ${card.uci.slice(4).toUpperCase()}` : ''}</p>}
           </div>
           {(result === 'right' || result === 'fixed') && (
             <div className="border-t border-line p-3">
