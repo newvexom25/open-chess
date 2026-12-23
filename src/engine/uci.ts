@@ -76,10 +76,12 @@ export class UciWorker {
     this.worker.onerror = (e: ErrorEvent) => {
       e.preventDefault()
       const err = new Error(e.message || `${name} failed to load`)
+      this.onLog?.(`ERROR: ${err.message}`)
       if (this.fail(err)) this.onFail?.(err)
     }
     this.worker.onmessageerror = () => {
       const err = new Error(`${name} sent a message the app could not read`)
+      this.onLog?.(`ERROR: ${err.message}`)
       if (this.fail(err)) this.onFail?.(err)
     }
   }
