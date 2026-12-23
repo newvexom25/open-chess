@@ -154,6 +154,7 @@ export default function EngineBattle() {
     setReviewing(false)
     setReview(null)
     setLiveScore(undefined)
+    setUciLogs({})
     setReviewProgress(null)
     setMoves([])
     setPositionHistory([START_FEN])
