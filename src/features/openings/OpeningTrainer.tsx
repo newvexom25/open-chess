@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { ArrowRight, Brain } from '@phosphor-icons/react'
@@ -23,6 +23,8 @@ export default function OpeningTrainer() {
 function Trainer({ side }: { side: 'w' | 'b' }) {
   const { t } = useTranslation()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  const requestedLine = params.get('line')
   const [queue, setQueue] = useState<RepertoireRow[] | null>(null)
   /** cards on this side, due or not: none means the repertoire has no lines yet */
   const [total, setTotal] = useState<number | null>(null)
@@ -43,13 +45,14 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   }
 
   const load = useCallback(async () => {
-    const q = await dueCards(side)
-    setTotal(q.length ? q.length : await cardCount(side))
+    const due = await dueCards(side)
+    const q = requestedLine ? due.filter((row) => row.line === requestedLine) : due
+    setTotal(requestedLine ? q.length : q.length ? q.length : await cardCount(side))
     missed.current = []
     reasking.current = false
     setQueue(q)
     show(q[0] ?? null)
-  }, [side])
+  }, [side, requestedLine])
 
   useEffect(() => {
     void load()
