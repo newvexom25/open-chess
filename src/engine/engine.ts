@@ -30,7 +30,7 @@ export interface SearchResult {
   stopped?: true
 }
 
-export interface SearchOptions {
+export interface EngineRuntimeOptions {\n  threads?: number\n  hashMb?: number\n  onLog?: (line: string) => void\n}\n\nexport interface SearchOptions {
   depth?: number
   movetime?: number
   multipv?: number
@@ -191,7 +191,7 @@ export class Engine {
   }
 }
 
-/** Legal moves in `fen`; unknown (Infinity) when chess.js can't read it. */
+/** Validate and format a UCI position. Standard games use Stockfish's explicit startpos form. */\nexport function formatUciPosition(fen: string, history?: { startFen: string; moves: string[] }): string {\n  if (!history?.moves.length) {\n    new Chess(fen) // reject malformed FEN before it reaches a strict native engine\n    return `position fen ${fen}`\n  }\n  const replay = new Chess(history.startFen)\n  for (const move of history.moves) {\n    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move)) throw new Error(`Invalid UCI move in engine history: ${move}`)\n    const from = move.slice(0, 2).toLowerCase(), to = move.slice(2, 4).toLowerCase()\n    const promotion = move[4]?.toLowerCase()\n    if (!replay.move({ from, to, ...(promotion ? { promotion } : {}) })) throw new Error(`Illegal UCI move in engine history: ${move}`)\n  }\n  if (replay.fen() !== fen) throw new Error('Engine position does not match its supplied move history.')\n  return history.startFen === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'\n    ? `position startpos moves ${history.moves.join(' ')}`\n    : `position fen ${history.startFen} moves ${history.moves.join(' ')}`\n}\n\n/** Legal moves in `fen`; unknown (Infinity) when chess.js can't read it. */
 export function legalMoveCount(fen: string): number {
   try {
     return new Chess(fen).moves().length
