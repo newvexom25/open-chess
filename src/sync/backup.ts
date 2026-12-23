@@ -68,3 +68,25 @@ export function readBackupCustomEngines(raw: unknown): CustomEngineRow[] {
   }
   return raw as CustomEngineRow[]
 }
+
+/** Browser-local progress that is not stored in IndexedDB or synced with an account. */
+const DEVICE_BACKUP_KEYS = new Set(['oc-analysis', 'oc-review-partial'])
+const DEVICE_BACKUP_PREFIXES = ['oc-live-', 'oc-user-']
+
+export function readBackupDeviceState(raw: unknown): Record<string, string> {
+  if (raw === undefined || raw === null) return {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('bad device state')
+  const entries = Object.entries(raw as Record<string, unknown>)
+  let bytes = 0
+  const out: Record<string, string> = {}
+  for (const [key, value] of entries) {
+    if (!DEVICE_BACKUP_KEYS.has(key) && !DEVICE_BACKUP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      throw new Error('bad device state key')
+    }
+    if (typeof value !== 'string') throw new Error('bad device state value')
+    bytes += new TextEncoder().encode(value).byteLength
+    if (bytes > 20 * 1024 * 1024) throw new Error('bad device state size')
+    out[key] = value
+  }
+  return out
+}
