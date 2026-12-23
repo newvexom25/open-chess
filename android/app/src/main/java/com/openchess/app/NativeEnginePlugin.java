@@ -249,11 +249,14 @@ public class NativeEnginePlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
-        String id = call.getString("id");
-        if (id == null || !id.matches("[a-fA-F0-9-]{36}")) { call.reject("Invalid engine id."); return; }
+        String id = call.getString("id"); // unique process/session id
+        String engineId = call.getString("engineId", id); // installed binary id
+        if (id == null || !id.matches("[a-fA-F0-9-]{36}") || engineId == null || !engineId.matches("[a-fA-F0-9-]{36}")) {
+            call.reject("Invalid engine or process id."); return;
+        }
         try {
             stopInternal(id);
-            File binary = new File(new File(getContext().getFilesDir(), "engines/" + id), "stockfish");
+            File binary = new File(new File(getContext().getFilesDir(), "engines/" + engineId), "stockfish");
             if (!binary.isFile() || !binary.canExecute()) throw new IOException("Installed engine is missing or not executable.");
             Process process = new ProcessBuilder(binary.getAbsolutePath()).directory(binary.getParentFile()).start();
             processes.put(id, process);
