@@ -60,7 +60,7 @@ export async function searchOpenings(q: string, limit = 30): Promise<Opening[]> 
   if (!needle) return []
   const res: Opening[] = []
   for (const o of book.values()) {
-    if (o.name.toLowerCase().includes(needle) || o.eco.toLowerCase() === needle) res.push(o)
+    if (o.name.toLowerCase().includes(needle) || o.eco.toLowerCase().includes(needle) || o.line.toLowerCase().includes(needle)) res.push(o)
   }
   return res.sort((a, b) => a.line.length - b.line.length).slice(0, limit)
 }
