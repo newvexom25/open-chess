@@ -49,7 +49,7 @@ const REVIEW_QUALITIES: { quality: Quality; label: string }[] = [
 function makeChoices(clones: CloneRow[], custom: CustomEngineRow[], customBots: CustomBotRow[]): PlayerChoice[] {
   return [
     { id: 'stockfish', label: 'Stockfish', kind: 'stockfish' },
-    ...BOTS.filter((bot) => !bot.challenge).map((bot) => ({ id: 'bot:' + bot.id, label: bot.name, kind: 'bot' as const, elo: bot.elo })),
+    ...BOTS.filter((bot) => !bot.challenge && bot.id !== 'stockfish').map((bot) => ({ id: 'bot:' + bot.id, label: bot.name, kind: 'bot' as const, elo: bot.elo })),
     ...customBots.map((bot) => ({ id: 'userbot:' + bot.id, label: bot.name, kind: 'bot' as const, elo: bot.elo })),
     ...clones.map((clone) => ({ id: 'clone:' + clone.id, label: 'Clone: ' + clone.name, kind: 'clone' as const, elo: clone.customElo ?? clone.elo, clone })),
     ...custom.map((engine) => ({ id: 'custom:' + engine.id, label: engine.name, kind: 'custom' as const, custom: engine })),
