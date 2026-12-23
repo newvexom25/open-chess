@@ -96,9 +96,9 @@ export default function Openings() {
     if (saving || game.ply === 0) return
     setSaving(true)
     try {
-      const n = await addLine(game.sans.slice(0, game.ply), orientation)
+      const n = await addLine(game.sans.slice(0, game.ply), orientation, practice)
       toast(`${t('openings.added')} (+${n})`, 'success')
-      if (practice) navigate(`/openings/trainer/${orientation}`)
+      if (practice) navigate(`/openings/trainer/${orientation}?line=${encodeURIComponent(game.sans.slice(0, game.ply).join(' '))}`)
     } catch {
       toast(t('common.error'), 'error')
     } finally {
