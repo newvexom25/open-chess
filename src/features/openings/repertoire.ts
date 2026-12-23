@@ -109,7 +109,7 @@ async function cardsOf(color: 'w' | 'b'): Promise<RepertoireRow[]> {
  * Adds every move of `color` in the line (from the start position, as lineMoves replays it to find
  * cards shared between lines) as a card; returns how many were new.
  */
-export async function addLine(sans: string[], color: 'w' | 'b'): Promise<number> {
+export async function addLine(sans: string[], color: 'w' | 'b', makeDue = false): Promise<number> {
   return db.transaction('rw', db.repertoire, async () => {
     const c = new Chess()
     const lineText = sans.join(' ')
@@ -128,7 +128,8 @@ export async function addLine(sans: string[], color: 'w' | 'b'): Promise<number>
       const existing = live.find((r) => r.id === id) ?? live.sort((a, b) => b.updatedAt - a.updatedAt)[0]
       if (existing) {
         if (existing.san !== m.san) await put<RepertoireRow>('repertoire', { ...existing, id, san: m.san, uci, line: lineText, ...fresh() })
-        else if (existing.id !== id) await put<RepertoireRow>('repertoire', { ...existing, id })
+        else if (existing.id !== id) await put<RepertoireRow>('repertoire', { ...existing, id, ...(makeDue ? { due: Date.now() } : {}) })
+        else if (makeDue) await put<RepertoireRow>('repertoire', { ...existing, due: Date.now() })
         continue
       }
       // a fresh row: it also replaces a soft-deleted card with this id
